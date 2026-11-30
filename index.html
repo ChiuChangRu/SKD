@@ -2672,8 +2672,16 @@ async function pptOrgSlide(p,pn){
     s.addText(`${o.u.name}（${L.length}人）`,{x:o.bx,y:o.y,w:o.bw,h:HH,align:'center',valign:'middle',bold:true,fontSize:11,fontFace:PPT_FONT,margin:0,fit:'shrink'});
     L.forEach((x,i)=>s.addText([{text:x.n,options:{bold:true}},{text:x.r?'　'+x.r:'',options:{color:'555555'}}],{x:o.bx+.06,y:o.y+HH+.04+i*LH,w:o.bw-.12,h:LH,fontSize:10,fontFace:PPT_FONT,valign:'middle',margin:0,fit:'shrink'})); });
 }
+const PPTX_URLS=['https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js','https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js','https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'];
+let PPTX_P=null;
+function pptxLoad(){ if(window.PptxGenJS)return Promise.resolve(); if(PPTX_P)return PPTX_P;
+  PPTX_P=(async()=>{ const bad=[]; for(const u of PPTX_URLS){
+      try{ await new Promise((ok,no)=>{const sc=document.createElement('script'); sc.src=u; sc.onload=ok; sc.onerror=()=>no(new Error('載入失敗')); setTimeout(()=>no(new Error('逾時')),20000); document.head.appendChild(sc)});
+        if(window.PptxGenJS)return; bad.push(u.split('/')[2]+'：載入後找不到元件') }catch(e){ bad.push(u.split('/')[2]+'：'+e.message) } }
+    PPTX_P=null; throw new Error('簡報元件（pptxgenjs）載入失敗（已試 '+PPTX_URLS.length+' 個來源）：\n'+bad.join('\n')+'\n請確認網路或瀏覽器是否擋掉外部程式庫。') })();
+  return PPTX_P }
 async function pptBuild(sel){
-  if(!window.PptxGenJS)throw new Error('簡報元件（pptxgenjs）未載入，請檢查網路後重新整理');
+  await pptxLoad();
   const p=new PptxGenJS(); p.layout='LAYOUT_4x3'; p.title=(META.name||'專案管理')+' 簡報'; let n=0; const pn=()=>++n, nm=META.name||'';
   if(sel.big)pptBigSlide(p,pn);
   if(sel.cost){pptCostSlides(p,'資本支出',`${nm}－資本支出預算說明`,pn); pptCostSlides(p,'費用',`${nm}－費用預算說明（測試費用等）`,pn)}
