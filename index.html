@@ -2710,7 +2710,6 @@ function renderDl(){
   <div class="dlc"><h3>文件宣告（勾選要下載的文件）</h3><p>時程表＝公司制式 Excel；其餘（大項排程圖、預算表、組織圖）輸出成公司 PPT 格式（4:3，BIOTEQ 標誌、淡紫列表格）。內容取自上方這個案件。</p>
     ${DLSEL_ITEMS.map(([k,t,h])=>`<label style="display:block;margin:3px 0"><input type="checkbox" data-dd="${k}" ${DLSEL[k]?'checked':''}> <b>${t}</b> <span class="na">${h}</span></label>`).join('')}
     <div style="margin-top:8px"><button class="act primary" data-dl="sel" type="button">⬇ 下載所選文件</button> <span class="na" id="dlSelMsg"></span></div></div>
-  <div class="dlc"><h3>公司制式 Excel（進度管制表）</h3><button class="act primary" data-dl="xlsx" type="button">⬇ 下載「${nm}」的 Excel</button></div>
   <div class="dlc"><h3>鼎新 PLM（MS Project XML）</h3>${USE_HOL?'<p><b>注意：</b>本案件行事曆含國定假日，PLM 只扣六日，匯入後 PLM 重算的日期可能提早幾天*。</p>':''}<button class="act primary" data-dl="plm" type="button">⬇ 下載「${nm}」的 PLM XML</button></div>
   <div class="dlc"><h3>KM 彙整（Markdown，人與 AI 都能讀）</h3><p>所有案件的任務、日期、人員、前置關係，加上組織圖與工時類型，整合成一個 .md 檔，可存進 MyWiki。</p><button class="act primary" data-md="all" type="button">⬇ 全部案件（${ENTRIES.length} 個）</button> <button class="act" data-md="loaded" type="button">⬇ 只有勾選比較的案件（${LOADED.size} 個）</button></div>`;
 }
