@@ -442,8 +442,10 @@ body{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px
  .bar .tabs{position:fixed;left:0;top:var(--barh,44px);bottom:0;width:124px;margin:0;padding:8px 6px;box-sizing:border-box;flex-direction:column;gap:3px;background:var(--chrome);border-right:1px solid var(--line);z-index:30;overflow-y:auto}
  .bar .tabs .tab{text-align:left;padding:7px 10px;font-size:13px;border-radius:4px;width:100%}
  .bar .tabs .tab.on{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
- .bar .tabs .tg{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--mute);margin:12px 4px 3px;padding-bottom:2px;border-bottom:1px solid var(--line)}
+ .bar .tabs .tg{display:block;font-size:14px;font-weight:700;letter-spacing:.06em;color:var(--ink);background:var(--chrome2);border-left:4px solid var(--copper);border-radius:3px;margin:18px 0 4px;padding:6px 8px}
  .bar .tabs .tg:first-child{margin-top:2px}
+ .bar .tabs .tg+.tab,.bar .tabs .tab+.tab{margin-left:10px;width:calc(100% - 10px);border-left:2px solid var(--line);border-radius:0 4px 4px 0;font-size:13px}
+ .bar .tabs .tab.on{border-left-color:var(--accent)}
  .bar .tabs .tab:not(.on):hover{background:color-mix(in srgb,var(--accent) 12%,var(--bg))}
  .bar{overflow:visible;margin-left:-136px;padding-left:12px}
  .bar .title{display:inline-block;width:112px;flex:none}
