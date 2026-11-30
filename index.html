@@ -2761,6 +2761,29 @@ async function pptOrgSlide(p,pn,sfx=''){
   const kids=u=>U.filter(x=>x.up===u.name&&hasVis(x)), tops=U.filter(u=>(!u.up||!names.includes(u.up))&&hasVis(u));
   const s=pptChrome(p,`${META.name||''}－專案組織圖（人力）${sfx}`,pn());
   if(!tops.length){s.addText('此案件尚無已歸屬單位的人員（請先在「組織圖」分頁指定單位）',{x:.63,y:2,w:8.5,h:.5,fontSize:14,fontFace:PPT_FONT});return}
+  // 單位之間沒有上下層（全部直屬）：改排成整齊的多列方格（每列最多 4 欄），單位名稱不折行、版面填滿；有上下層時沿用下面的樹狀圖
+  if(!tops.some(u=>kids(u).length)){
+    const n=tops.length, cols=n<=3?n:n<=6?3:4, GP=.14, XA=.8, WA=9.55-XA, BWf=Math.min(2.15,(WA-(cols-1)*GP)/cols), W=cols*BWf+(cols-1)*GP, X0=XA+(WA-W)/2, HHf=.4, LHf=.25, ROWG=.34;
+    const rowsN=Math.ceil(n/cols), rowH=[]; for(let r=0;r<rowsN;r++)rowH[r]=HHf+Math.max(...tops.slice(r*cols,r*cols+cols).map(u=>vp(u).length))*LHf+.12;
+    const tot=rowH.reduce((x,y)=>x+y,0)+ROWG*(rowsN-1), y0=2.45, sc=Math.min(1,(6.82-y0)/tot), ln={color:PPT_CLR.line,width:1};
+    const rootW=2.2, rx=X0+W/2-rootW/2;
+    s.addShape(p.ShapeType.rect,{x:rx,y:1.5,w:rootW,h:.42,fill:{color:'1F2933'},line:{color:'1F2933'}});
+    s.addText(`${META.name||'專案'}　專案團隊`,{x:rx,y:1.5,w:rootW,h:.42,align:'center',valign:'middle',bold:true,fontSize:12,fontFace:PPT_FONT,color:'FFFFFF',margin:0,fit:'shrink'});
+    const spX=X0-.22, yTop=[]; let yy=y0; for(let r=0;r<rowsN;r++){yTop[r]=yy; yy+=(rowH[r]+ROWG)*sc}
+    const busY=r=>yTop[r]-.17*Math.max(.6,sc);
+    s.addShape(p.ShapeType.line,{x:X0+W/2,y:1.92,w:0,h:busY(0)-1.92,line:ln});
+    for(let r=0;r<rowsN;r++){ const row=tops.slice(r*cols,r*cols+cols), cL=X0+BWf/2, cR=X0+(row.length-1)*(BWf+GP)+BWf/2, by=busY(r);
+      const bL=rowsN>1?spX:Math.min(cL,X0+W/2); s.addShape(p.ShapeType.line,{x:bL,y:by,w:Math.max(cR,X0+W/2)-bL,h:0,line:ln});
+      if(r>0)s.addShape(p.ShapeType.line,{x:spX,y:busY(r-1),w:0,h:by-busY(r-1),line:ln});
+      row.forEach((u,i)=>{ const bx=X0+i*(BWf+GP), L=vp(u), h=(HHf+Math.max(...row.map(q=>vp(q).length))*LHf+.12)*sc, y=yTop[r];
+        s.addShape(p.ShapeType.line,{x:bx+BWf/2,y:by,w:0,h:y-by,line:ln});
+        s.addShape(p.ShapeType.rect,{x:bx,y,w:BWf,h,fill:{color:'FFFFFF'},line:{color:PPT_CLR.line,width:1}});
+        s.addShape(p.ShapeType.rect,{x:bx,y,w:BWf,h:HHf*sc,fill:{color:PPT_CLR.row},line:{color:PPT_CLR.line,width:1}});
+        s.addText(`${u.name}（${L.length}人）`,{x:bx+.04,y,w:BWf-.08,h:HHf*sc,align:'center',valign:'middle',bold:true,fontSize:12,fontFace:PPT_FONT,margin:0,fit:'shrink'});
+        L.forEach((x,k)=>s.addText([{text:x.n,options:{bold:true}},{text:x.r?'　'+x.r:'',options:{color:'555555',fontSize:10}}],{x:bx+.1,y:y+HHf*sc+.06+k*LHf*sc,w:BWf-.2,h:LHf*sc,fontSize:11,fontFace:PPT_FONT,valign:'middle',margin:0,fit:'shrink'})); }); }
+    s.addText(`共 ${n} 個單位、${tops.reduce((a,u)=>a+vp(u).length,0)} 人（本案參與者）`,{x:X0,y:6.98,w:8.7,h:.22,fontSize:9,fontFace:PPT_FONT,color:'555555',margin:0});
+    return;
+  }
   const BW=2.0, GAP=.15, LH=.21, HH=.34;
   const sw=u=>{const k=kids(u); return Math.max(BW,k.reduce((a,c)=>a+sw(c),0)+GAP*Math.max(0,k.length-1))};
   const depthMax=[]; const dh=(u,lv)=>{depthMax[lv]=Math.max(depthMax[lv]||0,HH+vp(u).length*LH+.08); kids(u).forEach(c=>dh(c,lv+1))}; tops.forEach(u=>dh(u,1));
