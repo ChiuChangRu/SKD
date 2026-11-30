@@ -505,6 +505,7 @@ table.sbt{border-collapse:separate;border-spacing:0;font-size:12.5px;font-varian
 .sbt .fg{display:inline-block;font-size:10.5px;border-radius:999px;padding:0 6px;margin-left:3px;color:var(--on-accent)}.fg.o{background:var(--bad)}.fg.u{background:var(--accent)}.fg.l{background:var(--warn)}.fg.k{background:var(--mute)}
 .sb-note{font-size:12px;color:var(--mute);margin:4px 0}
 .opi span,.opi small{white-space:nowrap}.caseok{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end;padding:12px 4px 2px}
+.bigv .bgh .bgax{height:62px}.bigv .bgh .bgax span{top:44px;font-size:14px;font-weight:600;color:var(--ink)}.bigv .bgh .bgax span.yy{top:28px;transform:none;font-size:15px;font-weight:800;color:var(--accent,#4F7F7A);padding-left:2px}.bigv .bgmk{position:absolute;font-size:11px;font-weight:600;color:#c0392b;white-space:nowrap;cursor:context-menu;z-index:3;background:rgba(255,255,255,.75);padding:0 2px}.bigv .bgmkl{position:absolute;top:0;bottom:0;border-left:2px dashed #c0392b;opacity:.55;pointer-events:none}
 </style>
 
 <div class="bar">
@@ -988,12 +989,16 @@ function renderBig(sel,g){
   const g0=new Date(Date.UTC(new Date(t0).getUTCFullYear(),new Date(t0).getUTCMonth(),1));
   const span=(t1-g0)/864e5+75; const X=v=>((v-g0)/864e5/span*100).toFixed(3)+'%';
   let sc='',lines=''; for(let d=new Date(g0);(d-g0)/864e5<span;d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1))){const v=+d; const mo=d.getUTCMonth()+1;
-    lines+=`<i class="bgl${mo===1?' y':''}" style="left:${X(v)}"></i>`; sc+=`<span style="left:${X(v)}">${mo===1?d.getUTCFullYear()+'/':''}${mo}</span>`}
+    lines+=`<i class="bgl${mo===1?' y':''}" style="left:${X(v)}"></i>`; sc+=`<span style="left:${X(v)}">${mo}</span>`+((mo===1||+d===+g0)?`<span class="yy" style="left:${X(v)}">${d.getUTCFullYear()}</span>`:'')}
+  // 日期註記（右鍵加註解）：標在日期軸上，並在每一列畫一條紅色虛線
+  const BMK=sel.flatMap(c=>c.marks).filter(m=>{const v=+pd0(m.d);return v>=+g0&&v<+g0+span*864e5}).sort((a,b)=>a.d<b.d?-1:1);
+  lines+=BMK.map(m=>`<i class="bgmkl" style="left:${X(+pd0(m.d))}"></i>`).join('');
+  sc+=BMK.map((m,i)=>`<b class="bgmk" data-mark="${esc(m.d)}" data-cur="${m.cur?1:0}" style="left:${X(+pd0(m.d))};top:${(i%2)*13+1}px" title="${esc(m.tag+' '+m.d+' '+(m.label||''))}${m.cur?'\n右鍵＝修改／刪除':''}">⚑${esc(m.label||'註記')}</b>`).join('');
   const dd=d=>{d=new Date(+d);return (d.getUTCMonth()+1)+'/'+d.getUTCDate()}, dy=d=>{d=new Date(+d);return d.getUTCFullYear()+'/'+(d.getUTCMonth()+1)+'/'+d.getUTCDate()};
   const bMap=base?new Map(base.ph.map(o=>[o.k,o])):new Map(), bMs=base?new Map(base.ms.map(o=>[o.k,o])):new Map();
   const chip=c=>`<span class="chip ${c.color}">${esc(c.tag)}</span>`;
-  let h=`<div class="cv bigv"><h3>大項排程 <span class="na" style="font-weight:400;font-size:12px">　橫條＝大項（開始→完成，標示天數）；◆＝里程碑；灰條＝舊版</span>　<label class="na" style="font-weight:400">對照舊版：<select id="bigbase"><option value="">（不對照）</option>${sel.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===BIGBASE?'selected':''}>${esc(c.tag)} ${esc(c.name)}</option>`).join('')}</select></label></h3>`;
-  h+=`<div class="bgt"><div class="bgh"><div class="bgc">項次／大項</div><div class="bgc">開始</div><div class="bgc">完成</div><div class="bgc">天數</div><div class="bgax">${sc}</div></div>`;
+  let h=`<div class="cv bigv"><h3>大項排程 <span class="na" style="font-weight:400;font-size:12px">　橫條＝大項（開始→完成，標示天數）；◆＝里程碑；⚑＝日期註記（在日期軸或任一列按右鍵新增）；灰條＝舊版</span>　<label class="na" style="font-weight:400">對照舊版：<select id="bigbase"><option value="">（不對照）</option>${sel.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===BIGBASE?'selected':''}>${esc(c.tag)} ${esc(c.name)}</option>`).join('')}</select></label></h3>`;
+  h+=`<div class="bgt" data-g0="${+g0}" data-span="${span}"><div class="bgh"><div class="bgc">項次／大項</div><div class="bgc">開始</div><div class="bgc">完成</div><div class="bgc">天數</div><div class="bgax">${sc}</div></div>`;
   for(const d of dat){
     const isB=base&&d===base;
     h+=`<div class="bgcase">${chip(d.c)} ${esc(d.c.name)}${isB?' <span class="na">（舊版・對照基準）</span>':''}</div>`;
@@ -1661,6 +1666,15 @@ document.getElementById('mg').addEventListener('pointerdown',e=>{
   const mv=ev=>{const dy=Math.round((y0-ev.clientY)/21); if(HRCOL){if(dy>0){HRCOL=false;try{localStorage.setItem('pm_hrcol','0')}catch{}; last=-1}else return} const n=Math.max(0,Math.min(tot,n0+dy)); if(n!==last){last=n;HRN=n;render()}};
   const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);try{localStorage.setItem('pm_hrn',String(HRN))}catch{}};
   addEventListener('pointermove',mv);addEventListener('pointerup',up)},true);
+document.getElementById('mg').addEventListener('contextmenu',e=>{
+  if(MLAYOUT!=='big')return; const bt=e.target.closest('.bgt'); if(!bt)return; e.preventDefault();
+  const mk=e.target.closest('.bgmk[data-mark]');
+  if(mk){ if(mk.dataset.cur!=='1'){ctxMenu(e.clientX,e.clientY,[{hd:'其他案件的註記只能在該案件修改'}]);return}
+    const lb=mk.textContent.replace(/^⚑/,''); const old=(META.marks||[]).find(m=>m.d===mk.dataset.mark&&(m.label||'註記')===lb);
+    ctxMenu(e.clientX,e.clientY,[{hd:`註記 ${mk.dataset.mark}`},{t:'修改文字…',f:()=>markEdit(mk.dataset.mark,old)},{t:'刪除這個註記',f:()=>{pushUndo();META.marks=(META.marks||[]).filter(m=>m!==old);setDirty(true);render()}}]);return}
+  const ax=e.target.closest('.bgax'); if(!ax)return; const r=ax.getBoundingClientRect(), g0=+bt.dataset.g0, sp=+bt.dataset.span;
+  const d=addD(new Date(g0),Math.floor((e.clientX-r.left)/r.width*sp)), ds=fd(d);
+  ctxMenu(e.clientX,e.clientY,[{hd:`${ds}（${isWd(d)?'工作日':'假日'}，W${isoW(d)}）`},{t:'⚑ 在這一天加註解（里程碑說明）…',f:()=>markEdit(ds,null)}])});
 document.getElementById('mg').addEventListener('contextmenu',e=>{
   if(!GAX)return; if(e.ctrlKey&&e.target.closest('.g-bar')){e.preventDefault();return} const mk=e.target.closest('.mk[data-mark]'), bar=e.target.closest('.g-bar.ed'), track=e.target.closest('.g-track,.g-scale');
   if(mk){e.preventDefault(); if(mk.dataset.cur!=='1'){ctxMenu(e.clientX,e.clientY,[{hd:'其他案件的註記只能在該案件修改'}]);return}
@@ -2617,6 +2631,11 @@ function pptCostItems(kind){
     return {cat:l.cat,name:l.name+(q>1?` ×${q}${l.unit||''}`:''),amt:has?q*(+l.price):null};
   });
 }
+const pptW=(t,pt)=>[...String(t)].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1:.55),0)*pt/72;
+// 讓字放得進欄寬：先縮字級（不低於 min），仍放不下才截斷；避免文字折行把列高撐大
+function pptFit(t,w,max,min,lines=1){ t=String(t==null?'':t); const cap=w*lines*(lines>1?.82:.94);
+  for(let pt=max;pt>=min;pt-=.5)if(pptW(t,pt)<=cap)return {t,pt};
+  let u=[...t]; while(u.length>1&&pptW(u.join('')+'…',min)>cap)u.pop(); return {t:u.join('')+'…',pt:min}}
 const pptK=v=>(v/1000).toLocaleString('en-US',{maximumFractionDigits:1});
 function pptCostSlides(p,kind,title,pn){
   const L=pptCostItems(kind), tot=L.reduce((a,x)=>a+(x.amt||0),0), PER=10, pages=Math.max(1,Math.ceil(L.length/PER));
@@ -2628,47 +2647,106 @@ function pptCostSlides(p,kind,title,pn){
     const H=t=>({text:t,options:{...base,align:'center',bold:true}});
     const rows=[[H('項次'),H('類別'),H('設備/模具/工程名稱'),H('預估金額')]];
     L.slice(g*PER,g*PER+PER).forEach((x,i)=>{ const fill=(i%2===0)?{color:PPT_CLR.row}:undefined;
-      rows.push([{text:String(g*PER+i+1),options:{...base,align:'center',fill}},{text:x.cat,options:{...base,align:'center',fill}},{text:x.name,options:{...base,align:'left',fill,fontSize:x.name.length>26?10:12}},{text:x.amt==null?'待定':pptK(x.amt),options:{...base,align:'center',color:PPT_CLR.blue,fill}}]) });
+      const fn=pptFit(x.name,5.33-.16,12,9,2), fc=pptFit(x.cat,.97-.16,12,8,1);
+      rows.push([{text:String(g*PER+i+1),options:{...base,align:'center',fill}},{text:fc.t,options:{...base,align:'center',fill,fontSize:fc.pt}},{text:fn.t,options:{...base,align:'left',fill,fontSize:fn.pt}},{text:x.amt==null?'待定':pptK(x.amt),options:{...base,align:'center',color:PPT_CLR.blue,fill}}]) });
     if(!L.length)rows.push([{text:'',options:base},{text:'',options:base},{text:'（此案件尚無'+kind+'項目）',options:base},{text:'',options:base}]);
     if(g===pages-1)rows.push([{text:'合　　　　計',options:{...base,fontSize:18,bold:true,align:'center',colspan:3}},{text:pptK(tot),options:{...base,fontSize:18,align:'center',color:PPT_CLR.blue}}]);
-    s.addTable(rows,{x:.63,y:1.95,w:8.58,colW:[.95,.97,5.33,1.33],rowH:.46});
+    s.addTable(rows,{x:.63,y:1.95,w:8.58,colW:[.95,.97,5.33,1.33],rowH:.46,margin:[.03,.06,.03,.06]});
   }
 }
-function pptBigSlide(p,pn){
+// 重點里程碑清單：任務里程碑（右鍵設的＋關鍵節點）＋日期註記（右鍵加的註解），依日期排序並編號
+function pptMsList(d){
+  const L=d.ms.map(m=>({d:new Date(+m.d),n:String(m.n||'').replace(/^\s+/,''),w:m.w,t:1}));
+  (META.marks||[]).forEach(m=>L.push({d:pd0(m.d),n:m.label||'註記',mark:1}));
+  L.sort((a,b)=>a.d-b.d); L.forEach((x,i)=>x.no=i+1); return L}
+function pptBigSlide(p,pn,sfx=''){
   const cur=caseRows(CUR_ID,{meta:META,tasks:D},'pb'); const d=bigData(cur);
-  const s=pptChrome(p,`${META.name||''}－大項排程`,pn());
+  const s=pptChrome(p,`${META.name||''}－大項排程與重點里程碑${sfx}`,pn());
   if(!d.ph.length){s.addText('此案件尚無大項排程資料',{x:.63,y:2,w:8,h:.5,fontSize:14,fontFace:PPT_FONT});return}
-  const all=d.ph.flatMap(o=>[o.a,o.b]), t0=Math.min(...all), t1=Math.max(...all);
-  const g0=new Date(Date.UTC(new Date(t0).getUTCFullYear(),new Date(t0).getUTCMonth(),1)), span=(t1-g0)/864e5+60;
-  const x0=4.55, xw=5.0, X=v=>x0+(v-g0)/864e5/span*xw, y0=1.55, n=d.ph.length, rh=Math.min(.5,(6.9-y0-.45)/n);
-  const f=(a)=>{a=new Date(+a);return (a.getUTCMonth()+1)+'/'+a.getUTCDate()};
-  const bd={type:'solid',pt:1,color:PPT_CLR.line};
-  s.addShape(p.ShapeType.rect,{x:.63,y:y0,w:8.92,h:.4,fill:{color:PPT_CLR.row},line:bd});
-  [['大項',.7,2.3],['開始',3.0,.75],['完成',3.75,.75]].forEach(([t,x,w])=>s.addText(t,{x,y:y0,w,h:.4,fontSize:11,bold:true,fontFace:PPT_FONT,align:'center',valign:'middle',margin:0}));
+  const ML=pptMsList(d), all=d.ph.flatMap(o=>[o.a,o.b]).concat(ML.filter(m=>m.mark).map(m=>+m.d)), t0=Math.min(...all), t1=Math.max(...all);
+  const g0=new Date(Date.UTC(new Date(t0).getUTCFullYear(),new Date(t0).getUTCMonth(),1)), span=(t1-g0)/864e5+45;
+  const CW=[.4,2.35,.72,.72,.4], TW=CW.reduce((a,b)=>a+b,0), TX=.63, x0=TX+TW, xw=9.55-x0, X=v=>x0+(v-g0)/864e5/span*xw;
+  const y0=1.5, HH=.5, n=d.ph.length, mlRows=Math.ceil(Math.min(ML.length,10)/2), mlH=ML.length?(.3+mlRows*.25):0;
+  const rh=Math.max(.26,Math.min(.38,(6.95-mlH-.3-y0-HH)/n));
+  const yd=a=>{a=new Date(+a);return a.getUTCFullYear()+'/'+(a.getUTCMonth()+1)+'/'+a.getUTCDate()};
+  const bd={type:'solid',pt:1,color:PPT_CLR.line}, base={fontFace:PPT_FONT,valign:'middle',border:bd,color:'000000'};
+  const Hc=t=>({text:t,options:{...base,align:'center',bold:true,fontSize:11,fill:{color:PPT_CLR.row}}});
+  const rows=[[Hc('項次'),Hc('大項'),Hc('開始'),Hc('完成'),Hc('天數')]];
+  d.ph.forEach((o,i)=>{ const fill=(i%2===0)?{color:PPT_CLR.row}:undefined, f=pptFit(o.names[0],CW[1]-.14,11,8,1);
+    rows.push([{text:String(i+1),options:{...base,align:'center',fontSize:10,fill}},{text:f.t,options:{...base,align:'left',fontSize:f.pt,fill}},
+      {text:yd(o.a),options:{...base,align:'center',fontSize:8.5,fontFace:'Arial',color:PPT_CLR.blue,fill}},{text:yd(addD(new Date(o.b),-1)),options:{...base,align:'center',fontSize:8.5,fontFace:'Arial',color:PPT_CLR.blue,fill}},
+      {text:String(Math.round((o.b-o.a)/864e5)),options:{...base,align:'center',fontSize:10,fontFace:'Arial',fill}}]) });
+  s.addTable(rows,{x:TX,y:y0,w:TW,colW:CW,rowH:[HH,...Array(n).fill(rh)],margin:[0,.04,0,.04]});
+  // 甘特區：與表格同列高，接在表格右側
+  s.addShape(p.ShapeType.rect,{x:x0,y:y0,w:xw,h:HH,fill:{color:PPT_CLR.row},line:{color:PPT_CLR.line,width:1}});
+  const months=Math.ceil(span/30.4), mf=months>22?9:11;
   for(let dt=new Date(g0);(dt-g0)/864e5<span;dt=new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,1))){
-    const m=dt.getUTCMonth()+1, x=X(+dt); if(x>x0+xw-.1)break;
-    s.addText(String(m),{x:x-.02,y:y0+.12,w:.3,h:.28,fontSize:9,fontFace:'Arial',valign:'middle',margin:0,color:'000000'});
-    if(m===1||+dt===+g0)s.addText(String(dt.getUTCFullYear()),{x:x-.02,y:y0,w:.6,h:.18,fontSize:8,bold:true,fontFace:'Arial',valign:'middle',margin:0,color:PPT_CLR.line});
-    s.addShape(p.ShapeType.line,{x,y:y0+.4,w:0,h:rh*n,line:{color:m===1?'888888':'CCCCCC',width:m===1?1:.5,dashType:m===1?'solid':'dash'}}); }
-  d.ph.forEach((o,i)=>{ const y=y0+.4+i*rh, fill=(i%2===0)?PPT_CLR.row:'FFFFFF';
-    s.addShape(p.ShapeType.rect,{x:.63,y,w:3.87,h:rh,fill:{color:fill},line:bd});
-    s.addText(`${i+1}　${o.names[0]}`,{x:.7,y,w:2.3,h:rh,fontSize:o.names[0].length>13?9:11,fontFace:PPT_FONT,valign:'middle',margin:0,fit:'shrink'});
-    s.addText(f(o.a),{x:3.0,y,w:.75,h:rh,fontSize:10,fontFace:'Arial',align:'center',valign:'middle',margin:0,color:PPT_CLR.blue});
-    s.addText(f(addD(new Date(o.b),-1)),{x:3.75,y,w:.75,h:rh,fontSize:10,fontFace:'Arial',align:'center',valign:'middle',margin:0,color:PPT_CLR.blue});
-    s.addShape(p.ShapeType.rect,{x:x0,y,w:xw+.05,h:rh,fill:{color:fill,transparency:60},line:{color:PPT_CLR.line,width:.5}});
-    const bx=X(o.a), bw=Math.max(.04,X(o.b)-bx); s.addShape(p.ShapeType.rect,{x:bx,y:y+rh*.25,w:bw,h:rh*.5,fill:{color:PPT_CLR.line},line:{color:PPT_CLR.line,width:.5}});
-    s.addText(String(Math.round((o.b-o.a)/864e5)),{x:Math.min(bx+bw+.03,x0+xw-.4),y,w:.4,h:rh,fontSize:8,fontFace:'Arial',valign:'middle',margin:0,color:'000000'});
+    const m=dt.getUTCMonth()+1, x=X(+dt); if(x>x0+xw-.12)break;
+    s.addText(String(m),{x:x,y:y0+.26,w:.3,h:.22,fontSize:mf,bold:true,fontFace:'Arial',valign:'middle',margin:0,color:'000000'});
+    if(m===1||+dt===+g0)s.addText(String(dt.getUTCFullYear()),{x:x,y:y0+.02,w:.7,h:.22,fontSize:mf+1,bold:true,fontFace:'Arial',valign:'middle',margin:0,color:PPT_CLR.line});
+    s.addShape(p.ShapeType.line,{x,y:y0+HH,w:0,h:rh*n,line:{color:m===1?'888888':'CCCCCC',width:m===1?1:.5,dashType:m===1?'solid':'dash'}}); }
+  d.ph.forEach((o,i)=>{ const y=y0+HH+i*rh, fill=(i%2===0)?PPT_CLR.row:'FFFFFF';
+    s.addShape(p.ShapeType.rect,{x:x0,y,w:xw,h:rh,fill:{color:fill,transparency:60},line:{color:PPT_CLR.line,width:.5}}); });
+  d.ph.forEach((o,i)=>{ const y=y0+HH+i*rh;
+    const bx=X(o.a), bw=Math.max(.04,X(o.b)-bx); s.addShape(p.ShapeType.rect,{x:bx,y:y+rh*.28,w:bw,h:rh*.44,fill:{color:PPT_CLR.line},line:{color:PPT_CLR.line,width:.5}});
     const ph=String((d.c.rows.find(r=>r.sum&&r.lvl===1&&phKey(r.name)===o.k)||{}).wbs);
-    d.ms.forEach(m=>{ if(+m.d<o.a-864e5||+m.d>o.b||!(m.w&&String(m.w).split('.')[0]===ph))return;
-      s.addShape(p.ShapeType.diamond,{x:X(+m.d)-.07,y:y+rh/2-.07,w:.14,h:.14,fill:{color:'DD3333'},line:{color:'FFFFFF',width:.5}}); }); });
-  s.addText('橫條＝大項（開始→完成，數字為日曆天）；◆＝里程碑',{x:.63,y:y0+.4+n*rh+.08,w:8.9,h:.3,fontSize:9,fontFace:PPT_FONT,color:'555555',margin:0});
+    ML.forEach(m=>{ if(!m.t||+m.d<o.a-864e5||+m.d>o.b||!(m.w&&String(m.w).split('.')[0]===ph))return;
+      s.addShape(p.ShapeType.diamond,{x:X(+m.d)-.07,y:y+rh/2-.07,w:.14,h:.14,fill:{color:'DD3333'},line:{color:'FFFFFF',width:.5}});
+      s.addText(String(m.no),{shape:p.ShapeType.ellipse,x:Math.min(X(+m.d)+.08,x0+xw-.18),y:y+rh/2-.09,w:.18,h:.18,fill:{color:'DD3333'},fontSize:7,bold:true,color:'FFFFFF',fontFace:'Arial',align:'center',valign:'middle',margin:0}); }); });
+  // 日期註記：紅色虛線貫穿全部大項，頂端標編號
+  ML.filter(m=>m.mark).forEach(m=>{ const x=X(+m.d); if(x<x0||x>x0+xw)return;
+    s.addShape(p.ShapeType.line,{x,y:y0+HH,w:0,h:rh*n,line:{color:'C0392B',width:1.25,dashType:'dash'}});
+    s.addText(String(m.no),{shape:p.ShapeType.ellipse,x:Math.min(x-.09,x0+xw-.18),y:y0+HH-.01,w:.18,h:.18,fill:{color:'C0392B'},fontSize:7,bold:true,color:'FFFFFF',fontFace:'Arial',align:'center',valign:'middle',margin:0}); });
+  // 重點里程碑清單
+  const yl=y0+HH+n*rh+.12;
+  if(ML.length){
+    const sh=ML.slice(0,10), half=Math.ceil(sh.length/2), cw=[.34,.95,3.17];
+    s.addText('重點里程碑（◆＝任務里程碑；紅色虛線＝日期註記）',{x:TX,y:yl,w:8.9,h:.24,fontSize:10,bold:true,fontFace:PPT_FONT,color:PPT_CLR.line,margin:0,valign:'middle'});
+    const mr=[]; for(let r=0;r<half;r++){ const row=[]; [sh[r],sh[r+half]].forEach(m=>{
+        if(!m){row.push({text:'',options:{...base,border:bd}},{text:'',options:{...base}},{text:'',options:{...base}});return}
+        const fn=pptFit(m.n,cw[2]-.12,10,7.5,1), fill=(r%2===0)?{color:PPT_CLR.row}:undefined;
+        row.push({text:String(m.no),options:{...base,align:'center',fontSize:9,bold:true,color:m.mark?'C0392B':'DD3333',fill}},{text:yd(m.d),options:{...base,align:'center',fontSize:8.5,fontFace:'Arial',color:PPT_CLR.blue,fill}},{text:(m.mark?'⚑ ':'')+fn.t,options:{...base,align:'left',fontSize:fn.pt,fill}}) });
+      mr.push(row) }
+    s.addTable(mr,{x:TX,y:yl+.26,w:8.92,colW:[...cw,...cw].map(v=>v*8.92/8.92),rowH:.25,margin:[0,.04,0,.04]});
+    if(ML.length>10)s.addText(`其餘 ${ML.length-10} 項里程碑未列出（見附件或 Excel）`,{x:TX,y:yl+.26+half*.25+.03,w:8.9,h:.2,fontSize:8,fontFace:PPT_FONT,color:'555555',margin:0});
+  } else s.addText('橫條＝大項（開始→完成，天數為日曆天）。尚未設定里程碑：在甘特圖的條塊或日期軸按右鍵可新增。',{x:TX,y:yl,w:8.9,h:.3,fontSize:9,fontFace:PPT_FONT,color:'555555',margin:0});
 }
-async function pptOrgSlide(p,pn){
+// 濃縮報告版第 2 頁：預算＋人力
+function pptSumSlide(p,pn){
+  const nm=META.name||'', s=pptChrome(p,`${nm}－預算與人力`,pn());
+  const bd={type:'solid',pt:1,color:PPT_CLR.line}, base={fontFace:PPT_FONT,valign:'middle',border:bd,color:'000000',fontSize:11};
+  const kinds=['資本支出','費用'], grp=k=>{const m=new Map(); pptCostItems(k).forEach(x=>{const o=m.get(x.cat)||{n:0,v:0,u:0}; o.n++; if(x.amt==null)o.u++; else o.v+=x.amt; m.set(x.cat,o)}); return [...m]};
+  const sums=kinds.map(k=>grp(k).reduce((a,[,o])=>a+o.v,0)), tot=sums[0]+sums[1];
+  s.addText('預算',{x:.63,y:1.35,w:2,h:.3,fontSize:14,bold:true,fontFace:PPT_FONT,margin:0});
+  s.addText(`合計費用估計: ${pptK(tot)}千元`,{x:.63,y:1.68,w:4.3,h:.4,fontSize:16,bold:true,fontFace:PPT_FONT,color:PPT_CLR.blue,margin:0,valign:'middle'});
+  s.addText('單位:新台幣，千元',{x:3.0,y:1.35,w:1.95,h:.3,fontSize:9,bold:true,fontFace:'Microsoft JhengHei',align:'right',margin:0});
+  const Hc=t=>({text:t,options:{...base,align:'center',bold:true,fill:{color:PPT_CLR.row}}}), rows=[[Hc('類別'),Hc('項數'),Hc('預估金額')]];
+  kinds.forEach((k,ki)=>{ const g=grp(k); if(!g.length)return;
+    g.forEach(([c,o],i)=>rows.push([{text:c,options:{...base,align:'center'}},{text:String(o.n)+(o.u?`（${o.u}待定）`:''),options:{...base,align:'center',fontSize:o.u?9:11}},{text:pptK(o.v),options:{...base,align:'center',color:PPT_CLR.blue}}]));
+    rows.push([{text:k+'小計',options:{...base,bold:true,align:'center',colspan:2,fill:{color:PPT_CLR.row}}},{text:pptK(sums[ki]),options:{...base,bold:true,align:'center',color:PPT_CLR.blue,fill:{color:PPT_CLR.row}}}]) });
+  rows.push([{text:'合　計',options:{...base,fontSize:14,bold:true,align:'center',colspan:2}},{text:pptK(tot),options:{...base,fontSize:14,bold:true,align:'center',color:PPT_CLR.blue}}]);
+  if(rows.length===2)rows.splice(1,0,[{text:'（尚未建立預算項目）',options:{...base,colspan:3,align:'center'}}]);
+  s.addTable(rows,{x:.63,y:2.2,w:4.3,colW:[1.9,1.3,1.1],rowH:.32,margin:[0,.05,0,.05]});
+  // 人力
+  s.addText('人力',{x:5.2,y:1.35,w:2,h:.3,fontSize:14,bold:true,fontFace:PPT_FONT,margin:0});
+  const H1=hrCompute(true), tt={}; for(const q in H1.load)tt[q]=Object.values(H1.load[q]).reduce((a,b)=>a+b,0);
+  const T=Object.values(tt).reduce((a,b)=>a+b,0);
+  if(!(T>0)){ s.addText('此案件尚無可計算的人力（主辦欄需為人名）',{x:5.2,y:2.2,w:4.3,h:.4,fontSize:11,fontFace:PPT_FONT,margin:0}); return }
+  const al=Object.entries(tt).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]), mn=al.filter(([,v])=>v/T>=.05), ot=al.filter(([,v])=>v/T<.05), ov=ot.reduce((a,[,v])=>a+v,0);
+  const sl=mn.map(([n,v])=>({n,v})); if(ot.length)sl.push({n:`其他（${ot.length} 人）`,v:ov});
+  const clr=sl.map((_,i)=>HRPIE_CLR[i%HRPIE_CLR.length].replace('#',''));
+  s.addText(`主角：${sl[0].n}（${(sl[0].v/T*100).toFixed(0)}%）`+(sl.length>1&&!sl[1].n.startsWith('其他')?`、${sl[1].n}（${(sl[1].v/T*100).toFixed(0)}%）`:''),{x:5.2,y:1.68,w:4.35,h:.4,fontSize:12,bold:true,fontFace:PPT_FONT,color:PPT_CLR.blue,margin:0,valign:'middle'});
+  s.addChart(p.charts.DOUGHNUT,[{name:'人週',labels:sl.map(x=>x.n),values:sl.map(x=>+x.v.toFixed(2))}],{x:5.1,y:2.15,w:4.5,h:2.7,holeSize:50,showLegend:true,legendPos:'r',legendFontFace:PPT_FONT,legendFontSize:10,showPercent:true,showValue:false,showLabel:false,dataLabelColor:'FFFFFF',dataLabelFontSize:9,dataLabelFontBold:true,chartColors:clr});
+  const hr=[[Hc('人員'),Hc('人週'),Hc('占比')]]; sl.slice(0,8).forEach((x,i)=>hr.push([{text:x.n,options:{...base,align:'left',fontSize:10,fill:i%2===0?{color:PPT_CLR.row}:undefined}},{text:x.v.toFixed(1),options:{...base,align:'center',fontSize:10,fill:i%2===0?{color:PPT_CLR.row}:undefined}},{text:(x.v/T*100).toFixed(1)+'%',options:{...base,align:'center',fontSize:10,color:PPT_CLR.blue,fill:i%2===0?{color:PPT_CLR.row}:undefined}}]));
+  s.addTable(hr,{x:5.2,y:4.95,w:4.35,colW:[2.35,1.0,1.0],rowH:.27,margin:[0,.05,0,.05]});
+  s.addText('人週＝各週負荷加總（1 人全職 1 週＝1）；占比 <5% 歸入「其他」。',{x:5.2,y:4.95+.27*hr.length+.04,w:4.35,h:.22,fontSize:8,fontFace:PPT_FONT,color:'555555',margin:0});
+}
+async function pptOrgSlide(p,pn,sfx=''){
   await loadOrg(); const stats=orgStats([CUR_ID]), vis=nm=>!!stats[nm];
   const U=ORG.units, names=U.map(u=>u.name), vp=u=>(u.people||[]).filter(x=>vis(x.n));
   const hasVis=u=>vp(u).length||U.some(x=>x.up===u.name&&hasVis(x));
   const kids=u=>U.filter(x=>x.up===u.name&&hasVis(x)), tops=U.filter(u=>(!u.up||!names.includes(u.up))&&hasVis(u));
-  const s=pptChrome(p,`${META.name||''}－專案組織圖（人力）`,pn());
+  const s=pptChrome(p,`${META.name||''}－專案組織圖（人力）${sfx}`,pn());
   if(!tops.length){s.addText('此案件尚無已歸屬單位的人員（請先在「組織圖」分頁指定單位）',{x:.63,y:2,w:8.5,h:.5,fontSize:14,fontFace:PPT_FONT});return}
   const BW=2.0, GAP=.15, LH=.21, HH=.34;
   const sw=u=>{const k=kids(u); return Math.max(BW,k.reduce((a,c)=>a+sw(c),0)+GAP*Math.max(0,k.length-1))};
@@ -2705,14 +2783,20 @@ function pptxLoad(){ if(window.PptxGenJS)return Promise.resolve(); if(PPTX_P)ret
 async function pptBuild(sel){
   await pptxLoad();
   const p=new PptxGenJS(); p.layout='LAYOUT_4x3'; p.title=(META.name||'專案管理')+' 簡報'; let n=0; const pn=()=>++n, nm=META.name||'';
-  if(sel.big)pptBigSlide(p,pn);
-  if(sel.cost){pptCostSlides(p,'資本支出',`${nm}－資本支出預算說明`,pn); pptCostSlides(p,'費用',`${nm}－費用預算說明（測試費用等）`,pn)}
-  if(sel.org)await pptOrgSlide(p,pn);
+  if(sel.mode==='brief'){   // 濃縮報告版：第 1 頁大項圖＋里程碑、第 2 頁預算＋人力，其餘當附件放後面
+    pptBigSlide(p,pn); pptSumSlide(p,pn);
+    if(sel.cost){pptCostSlides(p,'資本支出',`${nm}－資本支出預算說明（附件）`,pn); pptCostSlides(p,'費用',`${nm}－費用預算說明（附件）`,pn)}
+    if(sel.org)await pptOrgSlide(p,pn,'（附件）');
+  } else {
+    if(sel.big)pptBigSlide(p,pn);
+    if(sel.cost){pptCostSlides(p,'資本支出',`${nm}－資本支出預算說明`,pn); pptCostSlides(p,'費用',`${nm}－費用預算說明（測試費用等）`,pn)}
+    if(sel.org)await pptOrgSlide(p,pn);
+  }
   return await p.write({outputType:'blob'});
 }
 
 const DLSEL_ITEMS=[['xlsx','時程表（公司制式 Excel）','進度管制表＋大項排程＋費用分頁'],['big','大項排程圖（PPT）','每個大項一條橫條＋里程碑◆'],['cost','預算表（PPT）','資本支出（模具／設備／治具）與費用（測試等），單位千元'],['org','組織圖（PPT）','單位與人員（本案參與者）']];
-let DLSEL={xlsx:true,big:false,cost:false,org:false}; try{const v=JSON.parse(localStorage.getItem('pm_dlsel')||'null'); if(v&&typeof v==='object')DLSEL={...DLSEL,...v}}catch{}
+let DLSEL={xlsx:true,big:false,cost:false,org:false,mode:'full'}; try{const v=JSON.parse(localStorage.getItem('pm_dlsel')||'null'); if(v&&typeof v==='object')DLSEL={...DLSEL,...v}}catch{}
 function renderDl(){
   const b=document.getElementById('dlBody'); const nm=esc(META.name||'（尚未載入案件）');
   const warn=DIRTY?'<p style="color:var(--bad)">● 目前有尚未存檔的修改；下載的是畫面上的版本（不是 已存檔的版本）。</p>':'';
@@ -2724,18 +2808,19 @@ function renderDl(){
     <div class="meta">檔案屬性：<b>${esc(kd)}</b>　｜　版本 ${esc(META.version||'—')}　更新 ${esc(META.updated||'—')}　｜　${D.filter(r=>r.t!==PH&&r.t!=='sum').length} 個任務　${t0?fd(t0)+' → '+fd(t1):''}　｜　行事曆：${USE_HOL?'六日休＋國定假日休':'六日休（週一～五）．國定假日照常'}${ent?'　｜　資料編號 '+esc(ent.id):''}</div>
     ${others.length?`<div class=\"sub\">其他已勾選的案件不會包含在下載裡。</div>`:''}</div>${warn}
   <div class="dlc"><h3>文件宣告（勾選要下載的文件）</h3><p>時程表＝公司制式 Excel；其餘（大項排程圖、預算表、組織圖）輸出成公司 PPT 格式（4:3，BIOTEQ 標誌、淡紫列表格）。內容取自上方這個案件。</p>
+    <div style="margin:6px 0 8px"><b>簡報版型</b>　<label><input type="radio" name="ppmode" data-pm="full" ${DLSEL.mode!=='brief'?'checked':''}> 明細版（勾選的每項各自完整頁面）</label>　<label><input type="radio" name="ppmode" data-pm="brief" ${DLSEL.mode==='brief'?'checked':''}> 濃縮報告版（第 1 頁大項圖＋里程碑、第 2 頁預算＋人力；勾選的預算表／組織圖放在後面當附件）</label></div>
     ${DLSEL_ITEMS.map(([k,t,h])=>`<label style="display:block;margin:3px 0"><input type="checkbox" data-dd="${k}" ${DLSEL[k]?'checked':''}> <b>${t}</b> <span class="na">${h}</span></label>`).join('')}
     <div style="margin-top:8px"><button class="act primary" data-dl="sel" type="button">⬇ 下載所選文件</button> <span class="na" id="dlSelMsg"></span></div></div>
   <div class="dlc"><h3>鼎新 PLM（MS Project XML）</h3>${USE_HOL?'<p><b>注意：</b>本案件行事曆含國定假日，PLM 只扣六日，匯入後 PLM 重算的日期可能提早幾天*。</p>':''}<button class="act primary" data-dl="plm" type="button">⬇ 下載「${nm}」的 PLM XML</button></div>
   <div class="dlc"><h3>KM 彙整（Markdown，人與 AI 都能讀）</h3><p>所有案件的任務、日期、人員、前置關係，加上組織圖與工時類型，整合成一個 .md 檔，可存進 MyWiki。</p><button class="act primary" data-md="all" type="button">⬇ 全部案件（${ENTRIES.length} 個）</button> <button class="act" data-md="loaded" type="button">⬇ 只有勾選比較的案件（${LOADED.size} 個）</button></div>`;
 }
 document.getElementById('dlBody').addEventListener('click',e=>{const m=e.target.closest('[data-md]'); if(m){doMd(m.dataset.md);return} const b=e.target.closest('[data-dl]');if(!b)return; if(!D.length){document.getElementById('msg').textContent='尚未載入案件';return} if(b.dataset.dl==='sel'){doSel();return} b.dataset.dl==='xlsx'?doXlsx():doPlm()});
-document.getElementById('dlBody').addEventListener('change',e=>{const c=e.target.closest('[data-dd]'); if(!c)return; DLSEL[c.dataset.dd]=c.checked; try{localStorage.setItem('pm_dlsel',JSON.stringify(DLSEL))}catch{}});
+document.getElementById('dlBody').addEventListener('change',e=>{const pm=e.target.closest('[data-pm]'); if(pm){DLSEL.mode=pm.dataset.pm; try{localStorage.setItem('pm_dlsel',JSON.stringify(DLSEL))}catch{} return} const c=e.target.closest('[data-dd]'); if(!c)return; DLSEL[c.dataset.dd]=c.checked; try{localStorage.setItem('pm_dlsel',JSON.stringify(DLSEL))}catch{}});
 async function doSel(){
-  const m=document.getElementById('dlSelMsg'); const set=k=>{m.textContent=k}; if(!DLSEL.xlsx&&!DLSEL.big&&!DLSEL.cost&&!DLSEL.org){set('請先勾選要下載的文件');return}
+  const m=document.getElementById('dlSelMsg'); const set=k=>{m.textContent=k}; if(!DLSEL.xlsx&&!DLSEL.big&&!DLSEL.cost&&!DLSEL.org&&DLSEL.mode!=='brief'){set('請先勾選要下載的文件');return}
   try{
     if(DLSEL.xlsx){set('產生 Excel…'); await doXlsx()}
-    if(DLSEL.big||DLSEL.cost||DLSEL.org){set('產生簡報…'); const blob=await pptBuild(DLSEL); await download(blob,`${META.name||'專案管理'}_簡報_${fd(new Date())}.pptx`)}
+    if(DLSEL.big||DLSEL.cost||DLSEL.org||DLSEL.mode==='brief'){set('產生簡報…'); const blob=await pptBuild(DLSEL); await download(blob,`${META.name||'專案管理'}_簡報_${fd(new Date())}.pptx`)}
     set('完成');
   }catch(err){set('失敗：'+err.message); DLG.alert('下載失敗：\n'+err.message)}
 }
