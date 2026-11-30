@@ -1810,6 +1810,15 @@ let COSTNEW={k:'',cat:'模具'};
 function costRows(){ // 目前案件的任務列（含大項）
   try{return caseRows(CUR_ID,{meta:META,tasks:D},'pa').rows}catch{return []}
 }
+function costPie(L,cats,tot){
+  const sl=cats.map((c,i)=>({n:c,v:L.filter(l=>l.cat===c).reduce((a,l)=>a+costSub(l),0)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).map((x,i)=>({...x,c:HRPIE_CLR[i%HRPIE_CLR.length]}));
+  if(!(tot>0)||!sl.length)return '';
+  const R=88,r=52,cx=100,cy=100; let a0=-Math.PI/2, paths='';
+  for(const x of sl){const f=x.v/tot, a1=a0+f*2*Math.PI, big=f>.5?1:0, P=(rr,a)=>`${(cx+rr*Math.cos(a)).toFixed(2)} ${(cy+rr*Math.sin(a)).toFixed(2)}`;
+    paths+=f>=.9999?`<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="${x.c}" stroke-width="${R-r}"><title>${esc(x.n)} 100%</title></circle>`
+      :`<path d="M${P(R,a0)} A${R} ${R} 0 ${big} 1 ${P(R,a1)} L${P(r,a1)} A${r} ${r} 0 ${big} 0 ${P(r,a0)} Z" fill="${x.c}" stroke="var(--bg)" stroke-width="1.5"><title>${esc(x.n)}　${nt(x.v)}（${(f*100).toFixed(1)}%）</title></path>`; a0=a1}
+  return `<div class="hrpie"><h3>費用占比（依類別）</h3><div class="hrpie-b"><svg viewBox="0 0 200 200" width="210" height="210" role="img" aria-label="費用占比圓餅圖">${paths}<text x="100" y="95" text-anchor="middle" font-size="20" font-weight="700" fill="var(--ink)">${(tot/1000).toLocaleString('en-US',{maximumFractionDigits:0})}</text><text x="100" y="114" text-anchor="middle" font-size="11" fill="var(--mute)">千元合計</text></svg>
+    <table class="hrdetT"><tbody>${sl.map(x=>`<tr><td><i style="display:inline-block;width:11px;height:11px;border-radius:2px;background:${x.c}"></i></td><td>${esc(x.n)}</td><td class="num">${nt(x.v)}</td><td class="num">${(x.v/tot*100).toFixed(1)}%</td></tr>`).join('')}</tbody></table></div></div>`}
 function renderCost(){
   const b=document.getElementById('costBody'); if(!b)return;
   const rows=costRows(), L=META.costs=META.costs||[]; const byK=new Map(rows.map(r=>[r.k,r]));
@@ -1831,7 +1840,7 @@ function renderCost(){
   h+=`</tbody></table></div>`;
   // 類別小計
   const cats=[...new Set(L.map(l=>l.cat))]; 
-  h+=`<h3>類別小計</h3><table><thead><tr><th>類別</th><th>屬性</th><th>數量合計</th><th>金額(NT$)</th></tr></thead><tbody>${cats.map(c=>{const x=L.filter(l=>l.cat===c);const u=[...new Set(x.map(l=>l.unit).filter(Boolean))].join('／');return `<tr><td>${esc(c)}</td><td>${costAttr(c)}</td><td class="num">${x.reduce((a,l)=>a+(Number(l.qty)||0),0)} ${esc(u)}</td><td class="num">${nt(x.reduce((a,l)=>a+costSub(l),0))}</td></tr>`}).join('')||'<tr><td colspan="4" class="note">—</td></tr>'}</tbody></table>`;
+  h+=`<h3>類別小計</h3><table><thead><tr><th>類別</th><th>屬性</th><th>數量合計</th><th>金額(NT$)</th><th>費用占比</th></tr></thead><tbody>${cats.map(c=>{const x=L.filter(l=>l.cat===c);const u=[...new Set(x.map(l=>l.unit).filter(Boolean))].join('／');return `<tr><td>${esc(c)}</td><td>${costAttr(c)}</td><td class="num">${x.reduce((a,l)=>a+(Number(l.qty)||0),0)} ${esc(u)}</td><td class="num">${nt(x.reduce((a,l)=>a+costSub(l),0))}</td><td class="num">${tot>0?(x.reduce((a,l)=>a+costSub(l),0)/tot*100).toFixed(1)+'%':'—'}</td></tr>`}).join('')||'<tr><td colspan="5" class="note">—</td></tr>'}</tbody></table>${costPie(L,cats,tot)}`;
   // 大項小計
   const pm=new Map(); for(const l of L){const r=byK.get(l.k); const n=r?phOf(r):'（任務已不存在）'; pm.set(n,(pm.get(n)||0)+costSub(l))}
   h+=`<h3>大項小計</h3><table><thead><tr><th>大項</th><th>金額(NT$)</th><th>萬元</th></tr></thead><tbody>${[...pm].map(([n,v])=>`<tr><td>${esc(n)}</td><td class="num">${nt(v)}</td><td class="num">${(v/1e4).toFixed(1)}</td></tr>`).join('')||'<tr><td colspan="3" class="note">—</td></tr>'}</tbody></table>`;
