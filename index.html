@@ -265,7 +265,7 @@ section#gantt:not([hidden]),section#multi:not([hidden]){display:flex;flex-direct
 .menu-pop .sep{border-top:1px solid var(--line);margin:4px 0}
 .legend{flex-wrap:nowrap}.legend>*{flex:none}.lgA{display:inline-flex}.mcases{flex:1 1 0!important;min-width:60px;overflow:hidden}.mcases>*{flex:none}
 .lgC{display:inline-flex;align-items:center;gap:10px;margin-left:auto}.lgC .sl{display:inline-flex;align-items:center;flex:none}.lgC .s2{width:372px;gap:8px}.lgC .s3{width:312px}.lgC .vh{visibility:hidden}.lgC .s2:empty{display:none}.lgC .mseg{margin-right:0}
-.lgbox{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:4px;padding:2px 8px;background:var(--bg);position:relative}.lgt{font-size:11px;color:var(--mute);font-weight:600;white-space:nowrap}.lgbox .mseg{margin-right:0}.legend>.lgM{flex:1 1 0;min-width:80px;overflow:hidden}.lgM .mcases{flex:1 1 0!important;min-width:0}.lgH.vh{visibility:hidden}.lgH .mseg button{min-width:72px}.lgA .mseg button{min-width:64px;text-align:center}.lgA .mseg button[data-l=cmp]{min-width:92px}.lgC .s1 .mseg button{min-width:50px}
+.lgbox{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:4px;padding:2px 8px;background:var(--bg);position:relative}.lgt{font-size:11px;color:var(--mute);font-weight:600;white-space:nowrap}.lgbox .mseg{margin-right:0}.legend>.lgM{flex:1 1 0;min-width:80px;overflow:hidden}.lgM .mcases{flex:1 1 0!important;min-width:0}.lgH.vh{visibility:hidden}.lgH .mseg button{min-width:72px}.lgA .mseg button{min-width:64px;text-align:center}.lgA .mseg button[data-l=cmp]{min-width:92px}.lgA .mseg button[data-l=big]{min-width:78px}.bigv .bgt{border:1px solid var(--line);border-radius:6px;overflow:auto;background:var(--bg)}.bgh,.bgr{display:grid;grid-template-columns:200px 78px 78px 42px 1fr;align-items:center;border-bottom:1px solid var(--line);min-height:30px}.bgh{font-size:11px;color:var(--mute);font-weight:600;background:var(--bg2,#f6f6f6)}.bgc{padding:2px 6px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bgy{background:#fff2cc;text-align:center}.bgd{text-align:center;font-weight:600}.bgax{position:relative;height:30px;min-width:560px}.bgh .bgax{height:22px}.bgh .bgax span{position:absolute;top:4px;transform:translateX(-50%);font-size:10px}.bgl{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);opacity:.5}.bgl.y{border-left:2px solid var(--mute);opacity:.7}.bgcase{padding:5px 8px;font-weight:700;background:var(--bg2,#f6f6f6);border-bottom:1px solid var(--line);font-size:13px}.bgbar{position:absolute;top:5px;height:14px;border-radius:3px;background:#f4a340;color:#fff;font-size:10px;text-align:center;line-height:14px;overflow:hidden;min-width:2px}.bgbar.pb{background:#3b82c4}.bgold{position:absolute;top:21px;height:5px;border-radius:2px;background:#bbb}.bgm{position:absolute;top:7px;width:10px;height:10px;background:#d33;transform:translateX(-5px) rotate(45deg);z-index:2;border:1px solid #fff}.bgmo{position:absolute;top:22px;width:8px;height:8px;background:#aaa;transform:translateX(-4px) rotate(45deg)}.bgml{position:absolute;top:-1px;font-size:9px;color:#555;transform:translateX(8px);white-space:nowrap;background:rgba(255,255,255,.7);padding:0 2px;pointer-events:none}.bgdl{position:absolute;top:6px;font-size:11px;white-space:nowrap}.lgC .s1 .mseg button{min-width:50px}
 .lgC .hrleg{white-space:nowrap}.mseg button,.ebtn,.zoom button{flex:none}
 .legend .mseg{margin-right:0}
 .legend .info{cursor:help;border:1px solid var(--line);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--mute)}
@@ -878,7 +878,7 @@ async function renderMulti(today){
   }
   if(seq!==MSEQ)return;
   const CMPM=MLAYOUT==='cmp';
-  lg.innerHTML=`<span class="lgA lgbox"><span class="lgt">檢視</span><span class="mseg" id="mlay"><button data-l="lane" class="${MLAYOUT==='lane'?'on':''}" type="button" title="依案件分組：各案上下分開，保持 WBS 順序，先開始的案件在上">依案件</button><button data-l="time" class="${MLAYOUT==='time'?'on':''}" type="button" title="依時間交錯：只列任務，所有案件依真實開始日排序、混在一起">依時間</button><button data-l="cmp" class="${MLAYOUT==='cmp'?'on':''}" type="button" title="齊頭比較：各案從自己的開始日對齊（M1＝第 1 個月），比較同類工作花多久">⇆ 齊頭比較</button></span></span>
+  lg.innerHTML=`<span class="lgA lgbox"><span class="lgt">檢視</span><span class="mseg" id="mlay"><button data-l="lane" class="${MLAYOUT==='lane'?'on':''}" type="button" title="依案件分組：各案上下分開，保持 WBS 順序，先開始的案件在上">依案件</button><button data-l="time" class="${MLAYOUT==='time'?'on':''}" type="button" title="依時間交錯：只列任務，所有案件依真實開始日排序、混在一起">依時間</button><button data-l="big" class="${MLAYOUT==='big'?'on':''}" type="button" title="大項排程：每個大項一條橫條＋里程碑◆，並可疊上舊版（灰條）看延後幾天，用於投影片">大項排程</button><button data-l="cmp" class="${MLAYOUT==='cmp'?'on':''}" type="button" title="齊頭比較：各案從自己的開始日對齊（M1＝第 1 個月），比較同類工作花多久">⇆ 齊頭比較</button></span></span>
     <span class="lgbox lgH ${CMPM?'vh':''}"><span class="lgt">分析</span><span class="mseg" id="hrseg"><button id="hrtog" class="${HRSHOW?'on':''}" type="button" title="在甘特圖下方加「人力熱度」：每人一列、每週一格（顏色＝當週負荷，兩案合併）。點紅格子，上方只亮起那個人那週的任務；滑過 bar 會框出對應的人和週">人力負荷</button></span></span>
     <span class="lgbox lgM"><span class="lgt">案件</span><span class="mcases">${cases.map(c=>`<label><input type="checkbox" data-case="${c.id}" ${MOFF.has(c.id)?'':'checked'}><span class="chip ${c.color}">${esc(tagOf(c.json.meta))}</span><span class="cn" title="${esc(c.title)}">${esc(c.title)}</span></label><button type="button" class="ebtn ${c.id===CUR_ID?'on':''}" data-edit="${c.id}" title="${c.id===CUR_ID?'編輯中：可拖曳、右鍵改這個案件':'改成編輯這個案件'}">✎</button>`).join('')}</span></span>
     <span class="lgC"><span class="sl s2">${CMPM?`<span class="mseg" id="mview"><button data-v="phase" class="${CMPVIEW==='phase'?'on':''}" type="button" title="各案階段（P0／C0／P1…）從 0 開始齊頭比長度，加上各階段在開案後第幾個月">階段齊頭</button><button data-v="pair" class="${CMPVIEW==='pair'?'on':''}" type="button" title="兩案的任務一對一配對，比較歷時差多少">任務對照</button><button data-v="cat" class="${CMPVIEW==='cat'?'on':''}" type="button" title="依任務名稱關鍵字歸類（舊版）">類別疊圖</button></span>${CMPVIEW==='cat'?`<span class="mseg" id="malign"><button data-a="start" class="${CMPALIGN==='start'?'on':''}" type="button">對齊開始日</button><button data-a="date" class="${CMPALIGN==='date'?'on':''}" type="button">實際日期</button></span>`:''}`:''}</span><span class="sl s3 lgbox ${CMPM?'vh':''}"><span class="zoom"><span class="lgt">縮放</span> <input type="range" id="zoom" min="0" max="100" step="1" value="${ZOOMV}" title="往右放大，最大到「天」；Ctrl＋滾輪也可縮放"> <b id="zlab"></b><button type="button" id="zfit" title="整張放進畫面">全覽</button><button type="button" id="ztoday" title="放大並捲到今天">今天</button><label title="上下捲動時，自動左右移到畫面中任務的條塊"><input type="checkbox" id="zfollow" ${AUTOF?'checked':''}>跟隨</label></span></span><span class="info" title="圖例：&#10;藍色直線＝今天&#10;灰底＝假日（依案件行事曆）&#10;名稱後 *＝回推開始日&#10;⚑ 旗子＝里程碑；紅色虛線＝註記&#10;右鍵：條塊設里程碑、空白處加註記">i</span></span>`;
@@ -941,7 +941,51 @@ function zoomRender(){
   ZRAF=requestAnimationFrame(()=>{ZRAF=0; drawGantt(LASTSEL.sel,LASTSEL.today,document.getElementById('mg'))});
 }
 function setZoomUI(){const zs=document.getElementById('zoom'); if(zs&&+zs.value!==ZOOMV)zs.value=ZOOMV}
+
+// ===== 大項排程：每個大項一條橫條＋里程碑◆；可疊舊版（灰條）顯示延後天數 =====
+let BIGBASE='';   // 對照的舊版案件 id；空白＝不對照
+const BIGMS=/針具購買|針具.*到貨|^C\s?[0-3]\b|送件|領證|取證|試量產完成|三批試量產|DHF/;
+function bigData(c){
+  const m=phaseStats(c), po=k=>{const i=PH_ORDER.indexOf(k);return i<0?99:i}, ph=[...m.values()].sort((a,b)=>po(a.k)-po(b.k)||a.a-b.a);
+  const lv=c.rows.filter(r=>!r.sum);
+  const ms=[]; for(const r of lv){ if(r.ms||BIGMS.test(r.name)){ const tool=/針具購買|針具.*到貨/.test(r.name); ms.push({n:tool?'針具到貨':r.name,d:new Date(+r.f),k:tool?'針具到貨':nrmN(r.name),w:r.wbs}); } }
+  return {c,ph,ms};
+}
+function renderBig(sel,g){
+  g.style.width=''; g.classList.remove('gz'); g.classList.add('cmp'); GAX=null;
+  const dat=sel.map(bigData);
+  if(BIGBASE&&!sel.some(c=>String(c.id)===BIGBASE))BIGBASE='';
+  const base=BIGBASE?dat.find(d=>String(d.c.id)===BIGBASE):null;
+  const all=dat.flatMap(d=>d.ph.flatMap(o=>[o.a,o.b]));
+  const t0=Math.min(...all), t1=Math.max(...all);
+  const g0=new Date(Date.UTC(new Date(t0).getUTCFullYear(),new Date(t0).getUTCMonth(),1));
+  const span=(t1-g0)/864e5+75; const X=v=>((v-g0)/864e5/span*100).toFixed(3)+'%';
+  let sc='',lines=''; for(let d=new Date(g0);(d-g0)/864e5<span;d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1))){const v=+d; const mo=d.getUTCMonth()+1;
+    lines+=`<i class="bgl${mo===1?' y':''}" style="left:${X(v)}"></i>`; sc+=`<span style="left:${X(v)}">${mo===1?d.getUTCFullYear()+'/':''}${mo}</span>`}
+  const dd=d=>{d=new Date(+d);return (d.getUTCMonth()+1)+'/'+d.getUTCDate()}, dy=d=>{d=new Date(+d);return d.getUTCFullYear()+'/'+(d.getUTCMonth()+1)+'/'+d.getUTCDate()};
+  const bMap=base?new Map(base.ph.map(o=>[o.k,o])):new Map(), bMs=base?new Map(base.ms.map(o=>[o.k,o])):new Map();
+  const chip=c=>`<span class="chip ${c.color}">${esc(c.tag)}</span>`;
+  let h=`<div class="cv bigv"><h3>大項排程 <span class="na" style="font-weight:400;font-size:12px">　橫條＝大項（開始→完成，標示天數）；◆＝里程碑；灰條＝舊版</span>　<label class="na" style="font-weight:400">對照舊版：<select id="bigbase"><option value="">（不對照）</option>${sel.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===BIGBASE?'selected':''}>${esc(c.tag)} ${esc(c.name)}</option>`).join('')}</select></label></h3>`;
+  h+=`<div class="bgt"><div class="bgh"><div class="bgc">項次／大項</div><div class="bgc">開始</div><div class="bgc">完成</div><div class="bgc">天數</div><div class="bgax">${sc}</div></div>`;
+  for(const d of dat){
+    const isB=base&&d===base;
+    h+=`<div class="bgcase">${chip(d.c)} ${esc(d.c.name)}${isB?' <span class="na">（舊版・對照基準）</span>':''}</div>`;
+    d.ph.forEach((o,i)=>{
+      const days=Math.round((o.b-o.a)/864e5), bo=(!isB&&base)?bMap.get(o.k):null;
+      const dEnd=bo?Math.round((o.b-bo.b)/864e5):null, dSt=bo?Math.round((o.a-bo.a)/864e5):null;
+      const lab=dEnd==null?'':(dEnd===0?(dSt?'期程不變':'<span class="na">不變</span>'):`<b class="${dEnd>0?'up':'dn'}">${dEnd>0?'+':''}${dEnd} 天</b>`);
+      let ms=''; for(const m of d.ms){ if(+m.d<o.a-864e5||+m.d>o.b)continue; if(!(m.w&&String(m.w).split('.')[0]===String((d.c.rows.find(r=>r.sum&&r.lvl===1&&phKey(r.name)===o.k)||{}).wbs)))continue;
+        const bm=(!isB&&base)?bMs.get(m.k):null, df=bm?Math.round((m.d-bm.d)/864e5):null;
+        ms+=(bm&&df?`<i class="bgmo" style="left:${X(bm.d)}" title="舊版 ${dy(bm.d)}"></i>`:'')+`<i class="bgm" style="left:${X(m.d)}" title="${esc(m.n)}　${dy(m.d)}${df?'　較舊版 '+(df>0?'+':'')+df+' 天':''}"></i><span class="bgml" style="left:${X(m.d)}">${esc(m.n.replace(/^\s+/,'').slice(0,12))}${df?` <b class="${df>0?'up':'dn'}">${df>0?'+':''}${df}</b>`:''}</span>`}
+      h+=`<div class="bgr"><div class="bgc bgn" title="${esc(o.names.join('、'))}">${i+1}　${esc(o.names[0])}</div><div class="bgc bgy">${dy(o.a)}</div><div class="bgc bgy">${dy(addD(new Date(o.b),-1))}</div><div class="bgc bgd">${days}</div>
+        <div class="bgax">${lines}${bo?`<div class="bgold" style="left:${X(bo.a)};width:calc(${X(bo.b)} - ${X(bo.a)})" title="舊版 ${dy(bo.a)} → ${dy(addD(new Date(bo.b),-1))}"></div>`:''}<div class="bgbar ${d.c.color}" style="left:${X(o.a)};width:calc(${X(o.b)} - ${X(o.a)})"><span>${days}</span></div>${ms}${lab?`<span class="bgdl" style="left:calc(${X(o.b)} + 6px)">${lab}</span>`:''}</div></div>`;
+    });
+  }
+  h+=`</div><p class="note">大項＝依各案「階段」自動分組（P0 規劃、C0／C1／C2／C3、試量產與驗證、認證…）；天數為日曆天。*尚未提供手動調整大項分組。</p></div>`;
+  g.innerHTML=h;
+}
 function drawGantt(sel,today,g){
+  if(MLAYOUT==='big'){renderBig(sel,g);return}
   if(MLAYOUT==='cmp'){renderCmp(sel,g);return} g.classList.remove('cmp');
   sel.forEach(c=>c.rows.forEach(r=>{r.cid=c.id})); DEPSEL=sel.flatMap(c=>c.rows);
   HRM=HRSHOW?((HRC&&HRC.seq===MSEQ)?HRC.H:(HRC={seq:MSEQ,H:hrCompute()}).H):null;
@@ -1042,7 +1086,7 @@ function applyDep(){
   const g=document.getElementById('mg'); if(!g)return;
   g.querySelectorAll('.dp-me,.dp-pre,.dp-suc,.dp-nopre').forEach(e=>e.classList.remove('dp-me','dp-pre','dp-suc','dp-nopre'));
   g.querySelectorAll('.g-row.dpk').forEach(e=>e.classList.remove('dpk'));
-  if(!DEPK||MLAYOUT==='cmp'){depBar(null);return}
+  if(!DEPK||MLAYOUT==='cmp'||MLAYOUT==='big'){depBar(null);return}
   const rel=depRel(DEPK); if(!rel){DEPK=null;depBar(null);return}
   const bars={}; g.querySelectorAll('.g-bar[data-bk]').forEach(b=>{bars[b.dataset.bk]=b});
   const bk=r=>bars[rel.cid+'|'+r.k], meB=bk(rel.me); if(!meB){DEPK=null;depBar(null);return}
@@ -1074,6 +1118,7 @@ document.getElementById('mLegend').addEventListener('click',async e=>{
   const al=e.target.closest('#malign button'); if(al){CMPALIGN=al.dataset.a;render();return}
   const vw=e.target.closest('#mview button'); if(vw){CMPVIEW=vw.dataset.v;render();return}
   const b=e.target.closest('#mlay button');if(!b)return;MLAYOUT=b.dataset.l;render()});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='bigbase'){BIGBASE=e.target.value;render()}});
 // ===== 疊圖比較：各案對齊（開始日或實際日期），同類工作疊在同一列 =====
 const CMP_CATS=[['試模／修模',/試模|修模|T\d|模具改善|模具修改|模具到廠|試模連絡/],['模具設計／製作',/模具|開模/],['試量產／量產',/試量產|量產|入庫|產前/],
   ['驗證／測試',/驗證|測試|確效|相容|老化|運輸/],['法規／認證',/認證|取證|TFDA|QMS|510|註冊|查驗/],['採購／合約',/採購|請購|簽呈|報價|合約|議價|比價|購買|發包/],
@@ -1652,6 +1697,58 @@ async function loadTemplate(){
   const bin=atob((await r.json()).b64); const u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
   return u8;
 }
+
+// 匯出 Excel 的額外分頁「大項排程」：階段／項次／工作項目／擔當人／開始／完成／進度查核點／與舊版差異天數＋月份甘特
+async function addBigSheet(zip){
+  const cur=caseRows(CUR_ID,{meta:META,tasks:D},'pb'); if(!cur.rows.length)return;
+  const d=bigData(cur); if(!d.ph.length)return;
+  let bd=null; if(BIGBASE&&BIGBASE!==String(CUR_ID)&&LASTSEL){const c=LASTSEL.sel.find(x=>String(x.id)===BIGBASE); if(c)bd=bigData(c)}
+  const bMap=bd?new Map(bd.ph.map(o=>[o.k,o])):new Map(), bMs=bd?new Map(bd.ms.map(o=>[o.k,o])):new Map();
+  const ms0=d.ph.flatMap(o=>[o.a,o.b]).concat(bd?bd.ph.flatMap(o=>[o.a,o.b]):[]);
+  const lo=new Date(Math.min(...ms0)), hi=new Date(Math.max(...ms0)-864e5);
+  const months=[]; {let y=lo.getUTCFullYear(),m=lo.getUTCMonth(); const ye=hi.getUTCFullYear(),me=hi.getUTCMonth(); while(y<ye||(y===ye&&m<=me)){months.push([y,m]); if(++m>11){m=0;y++}}}
+  const mS=([y,m])=>Date.UTC(y,m,1), mE=([y,m])=>Date.UTC(y,m+1,1);
+  // 樣式：附加在範本 styles.xml 後面
+  let st=await zip.file('xl/styles.xml').async('string');
+  const cnt=t=>+st.match(new RegExp(`<${t} count="(\\d+)"`))[1];
+  const nF=cnt('fonts'), nFl=cnt('fills'), nB=cnt('borders'), nX=cnt('cellXfs');
+  st=st.replace(/<fonts count="\d+"/,`<fonts count="${nF+2}"`).replace('</fonts>',`<font><sz val="11"/><name val="微軟正黑體"/><family val="2"/><charset val="136"/></font><font><b/><sz val="11"/><name val="微軟正黑體"/><family val="2"/><charset val="136"/></font></fonts>`);
+  const fills=['FFF2CC','FFC000','D9D9D9','EDEDED']; st=st.replace(/<fills count="\d+"/,`<fills count="${nFl+fills.length}"`).replace('</fills>',fills.map(c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`).join('')+'</fills>');
+  st=st.replace(/<borders count="\d+"/,`<borders count="${nB+1}"`).replace('</borders>','<border><left style="thin"><color rgb="FFA6A6A6"/></left><right style="thin"><color rgb="FFA6A6A6"/></right><top style="thin"><color rgb="FFA6A6A6"/></top><bottom style="thin"><color rgb="FFA6A6A6"/></bottom><diagonal/></border></borders>');
+  const F=nF, FB=nF+1, FL=nFl, B=nB;
+  const xf=(font,fill,al,fmt)=>`<xf numFmtId="${fmt||0}" fontId="${font}" fillId="${fill}" borderId="${B}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1" applyNumberFormat="1"><alignment horizontal="${al}" vertical="center" wrapText="1"/></xf>`;
+  const X={hd:nX,tx:nX+1,txc:nX+2,dt:nX+3,on:nX+4,old:nX+5,off:nX+6,dl:nX+7,ttl:nX+8};
+  st=st.replace(/<cellXfs count="\d+"/,`<cellXfs count="${nX+9}"`).replace('</cellXfs>',
+    xf(FB,FL+3,'center')+xf(F,0,'left')+xf(F,0,'center')+xf(F,FL,'center',14)+xf(F,FL+1,'center')+xf(F,FL+2,'center')+xf(F,0,'center')+xf(FB,0,'center')+`<xf numFmtId="0" fontId="${FB}" fillId="0" borderId="0" xfId="0" applyFont="1"/>`+'</cellXfs>');
+  zip.file('xl/styles.xml',st);
+  const colL=n=>{let t='';while(n>0){t=String.fromCharCode(65+(n-1)%26)+t;n=Math.floor((n-1)/26)}return t};
+  const FIX=['階段','項次','工作項目','擔當人','開始','完成','天數','進度查核點','與舊版差異天數'], G0=FIX.length+1;
+  let rowsX=''; let r=1;
+  const cs=(c,v,x)=>v===''||v==null?`<c r="${c}${r}" s="${x}"/>`:(typeof v==='number'?`<c r="${c}${r}" s="${x}"><v>${v}</v></c>`:`<c r="${c}${r}" s="${x}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`);
+  const row=(cells,ht)=>{rowsX+=`<row r="${r}"${ht?` ht="${ht}" customHeight="1"`:''}>${cells}</row>`; r++};
+  row(cs('A',`${META.name||''}　大項排程${bd?'（對照舊版：'+bd.c.name+'）':''}`,X.ttl),24);
+  row(FIX.map((t,i)=>cs(colL(i+1),t,X.hd)).join('')+months.map((m,i)=>cs(colL(G0+i),(m[1]===0||i===0?String(m[0]).slice(2)+'/':'')+(m[1]+1),X.hd)).join(''),30);
+  const dy=x=>{x=new Date(+x);return x.getUTCFullYear()+'/'+(x.getUTCMonth()+1)+'/'+x.getUTCDate()};
+  d.ph.forEach((o,i)=>{
+    const lv=cur.rows.filter(x=>!x.sum&&x.wbs.split('.')[0]===String((cur.rows.find(q=>q.sum&&q.lvl===1&&phKey(q.name)===o.k)||{}).wbs)), who=[...new Set(lv.flatMap(x=>String(x.rd||'').split(/[、,，\s]+/).filter(Boolean)))].slice(0,3).join('、');
+    const ph1=cur.rows.find(q=>q.sum&&q.lvl===1&&phKey(q.name)===o.k);
+    const ms=d.ms.filter(m=>ph1&&String(m.w).split('.')[0]===String(ph1.wbs)&&+m.d>=o.a-864e5&&+m.d<=o.b).map(m=>{const bm=bMs.get(m.k),df=bm?Math.round((m.d-bm.d)/864e5):0; return `${m.n} ${dy(m.d)}${df?`（${df>0?'+':''}${df}天）`:''}`}).join('\n');
+    const bo=bd?bMap.get(o.k):null, dEnd=bo?Math.round((o.b-bo.b)/864e5):null;
+    const dtxt=dEnd==null?'':(dEnd===0?'不變':(dEnd>0?'+':'')+dEnd);
+    const cells=cs('A',o.k,X.txc)+cs('B',i+1,X.txc)+cs('C',o.names[0],X.tx)+cs('D',who,X.txc)+cs('E',serial(new Date(o.a)),X.dt)+cs('F',serial(new Date(o.b-864e5)),X.dt)+cs('G',Math.round((o.b-o.a)/864e5),X.txc)+cs('H',ms,X.tx)+cs('I',dtxt,dEnd>0?X.dl:X.txc)
+      +months.map((m,j)=>{const a=mS(m),e=mE(m), on=o.a<e&&o.b>a, ol=bo&&bo.a<e&&bo.b>a; const x=on?X.on:(ol?X.old:X.off); return cs(colL(G0+j),on&&o.a>=a&&o.a<e?Math.round((o.b-o.a)/864e5):'',x)}).join('');
+    row(cells,Math.max(22,15*(ms.split('\n').length||1)));
+  });
+  const note='橘色＝本版大項期間（格內數字＝天數，日曆天）；灰色＝舊版期間；階段依案件「階段」自動分組。';
+  row(cs('A',note,X.tx)); 
+  const lastCol=colL(G0+months.length-1);
+  const cols=`<cols><col min="1" max="1" width="8" customWidth="1"/><col min="2" max="2" width="6" customWidth="1"/><col min="3" max="3" width="30" customWidth="1"/><col min="4" max="4" width="22" customWidth="1"/><col min="5" max="6" width="12" customWidth="1"/><col min="7" max="7" width="7" customWidth="1"/><col min="8" max="8" width="34" customWidth="1"/><col min="9" max="9" width="13" customWidth="1"/><col min="${G0}" max="${G0+months.length-1}" width="4.5" customWidth="1"/></cols>`;
+  const xml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${lastCol}${r-1}"/><sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="2" topLeftCell="D3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${rowsX}</sheetData><mergeCells count="1"><mergeCell ref="A${r-1}:${lastCol}${r-1}"/></mergeCells><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="8" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`.replace('<sheetViews>','<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews>').replace(/(<worksheet[^>]*>)<dimension([^>]*)\/>(<sheetPr>.*?<\/sheetPr>)/,'$1$3<dimension$2/>');
+  zip.file('xl/worksheets/sheet99.xml',xml);
+  let ct=await zip.file('[Content_Types].xml').async('string'); ct=ct.replace('</Types>','<Override PartName="/xl/worksheets/sheet99.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'); zip.file('[Content_Types].xml',ct);
+  let rl=await zip.file('xl/_rels/workbook.xml.rels').async('string'); rl=rl.replace('</Relationships>','<Relationship Id="rIdBig99" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet99.xml"/></Relationships>'); zip.file('xl/_rels/workbook.xml.rels',rl);
+  let wb=await zip.file('xl/workbook.xml').async('string'); const ids=[...wb.matchAll(/<sheet [^>]*sheetId="(\d+)"/g)].map(m=>+m[1]); wb=wb.replace('</sheets>',`<sheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" name="大項排程" sheetId="${Math.max(...ids)+1}" r:id="rIdBig99"/></sheets>`); zip.file('xl/workbook.xml',wb);
+}
 async function doXlsx(){
   const st=document.getElementById('msg');
   try{
@@ -1813,6 +1910,7 @@ async function doXlsx(){
     const anchors=dr.split('</xdr:twoCellAnchor>');
     for(let i=0;i<anchors.length;i++) if(/graphicFrame/.test(anchors[i])) anchors[i]=anchors[i].replace(/(<xdr:to>[\s\S]*?<xdr:row>)\d+(<\/xdr:row>)/,`$1${lastData}$2`);
     zip.file(DP,anchors.join('</xdr:twoCellAnchor>').replace('<xdr:from><xdr:col>12</xdr:col><xdr:colOff>3145477</xdr:colOff>','<xdr:from><xdr:col>13</xdr:col><xdr:colOff>0</xdr:colOff>').replace(/<xdr:col>(\d+)<\/xdr:col>/g,(m,c)=>`<xdr:col>${+c>=8?c-2:c}</xdr:col>`));   // G、H 欄刪除後，圖表跟著左移 2 欄
+    try{await addBigSheet(zip)}catch(e2){console.error('大項排程分頁失敗',e2); st.textContent='（大項排程分頁產生失敗：'+e2.message+'，其餘照常匯出）'}
     const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     download(blob,`${name}_進度管制表_${fd(new Date())}.xlsx`);
     st.textContent='已匯出 Excel';
