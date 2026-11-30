@@ -1350,7 +1350,8 @@ function renderCmp(sel,g){
   }
   g.innerHTML=h; GAX=null;
 }
-document.getElementById('mLegend').addEventListener('change',e=>{if(e.target.id==='zfollow')AUTOF=e.target.checked});
+let FOLLOW_PAN=false; const setFollow=v=>{AUTOF=v; const c=document.getElementById('zfollow'); if(c)c.checked=v};   // FOLLOW_PAN＝「自動跟隨」是因為右鍵拖曳平移才被關掉的（用滾輪捲動時會自動恢復）
+document.getElementById('mLegend').addEventListener('change',e=>{if(e.target.id==='zfollow'){AUTOF=e.target.checked; FOLLOW_PAN=false}});
 document.getElementById('mLegend').addEventListener('input',e=>{if(e.target.id!=='zoom')return;ZOOMV=+e.target.value;zoomRender()});
 function renderMultiOnly(){renderMulti(GAX&&GAX.today||new Date())}
 document.getElementById('mg').parentElement.addEventListener('wheel',e=>{
@@ -1671,7 +1672,7 @@ let PANNING=false;
 (()=>{const sc=document.getElementById('mg').parentElement; let st=null, moved=false, down=false, held=null, pass=false;
   sc.addEventListener('mousedown',e=>{ if(e.button!==2)return; st={x:e.clientX,y:e.clientY,l:sc.scrollLeft,t:sc.scrollTop}; moved=false; down=true; held=null;
     const mv=ev=>{ if(!(ev.buttons&2)){up(ev);return} const dx=ev.clientX-st.x, dy=ev.clientY-st.y; if(!moved&&Math.hypot(dx,dy)<5)return;
-      if(!moved){moved=true;PANNING=true;sc.style.cursor='grabbing';document.body.style.userSelect='none'} sc.scrollLeft=st.l-dx; sc.scrollTop=st.t-dy; ev.preventDefault()};
+      if(!moved){moved=true;PANNING=true;sc.style.cursor='grabbing';document.body.style.userSelect='none'; if(AUTOF){setFollow(false);FOLLOW_PAN=true;document.getElementById('msg').textContent='右鍵拖曳平移：已暫停「自動跟隨」；用滾輪上下捲動會自動恢復'}} sc.scrollLeft=st.l-dx; sc.scrollTop=st.t-dy; ev.preventDefault()};
     const up=()=>{removeEventListener('mousemove',mv);removeEventListener('mouseup',up);sc.style.cursor='';document.body.style.userSelect='';down=false; setTimeout(()=>{PANNING=false},500);
       if(held&&!moved){const h=held; held=null; pass=true; try{h.t.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:h.x,clientY:h.y,ctrlKey:h.c,shiftKey:h.sh,view:window}))}finally{pass=false}} held=null};
     addEventListener('mousemove',mv);addEventListener('mouseup',up)});
@@ -1699,6 +1700,7 @@ let PANNING=false;
     if(Math.abs(d)<1){sc.scrollLeft=target;target=null;return}
     sc.scrollLeft+=d*0.25; raf=requestAnimationFrame(step)}
   sc.addEventListener('pointerdown',()=>{target=null});   // 使用者自己操作時停止
+  sc.addEventListener('wheel',e=>{ if(FOLLOW_PAN&&e.deltaY&&!e.ctrlKey&&!e.metaKey){setFollow(true);FOLLOW_PAN=false;document.getElementById('msg').textContent='已恢復「自動跟隨」'} },{passive:true});   // 滾輪＝回到自動跟隨
 })();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePop();closeCtx();clearSel(); if(HRF){HRF=null;applyHrFocus()} if(DEPK){DEPK=null;applyDep()}} if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target.closest('input,select')){e.preventDefault();undo()}});
 document.getElementById('btnUndo').onclick=undo;
