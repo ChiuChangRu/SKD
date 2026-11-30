@@ -518,6 +518,7 @@ table.sbt{border-collapse:separate;border-spacing:0;font-size:12.5px;font-varian
   <button class="tab" data-t="rule" type="button">依據與規則</button>
   </span>
   <span class="edit-tools" id="editTools" style="visibility:hidden">
+    <label class="rchint" title="避免不小心拖動甘特圖：每次詢問＝放開滑鼠後跳出確認；鎖定＝不能拖；直接套用＝不問">拖曳 <select id="dragMode"><option value="confirm">每次詢問</option><option value="lock">鎖定</option><option value="free">直接套用</option></select></label>
     <button class="act" id="btnAdd" type="button" title="在選取列之後新增任務">＋ 新增</button>
     <button class="act" id="btnDel" type="button" title="刪除選取的任務">刪除</button>
     <button class="act" id="btnBase" type="button" title="把目前計劃開始／完成存成「預計開始日／原本預計完成」">設基準</button>
@@ -1370,6 +1371,8 @@ function setStart(r,ns){
   for(const p of r.pred){if(p===best.p)continue;const q=byK[p[0]];if(q&&q.s&&addWd(predBase(q,p[1]),p[2]||0)>ns)return '另一個前置任務仍限制開始日，請在任務表調整其延遲';}
   return '';
 }
+let DRAGMODE='confirm'; try{const v=localStorage.getItem('pm_dragmode'); if(['confirm','lock','free'].includes(v))DRAGMODE=v}catch{}
+async function dragOk(msg){ if(DRAGMODE==='free')return true; return await DLG.confirm(msg+'\n\n（放開滑鼠後確認；按「取消」不會改動。可在上方「拖曳」選單改成鎖定或直接套用，也可按 ↶ 復原）') }
 let DRAG=null; const ndd0=(a,b)=>Math.round((addD(b,1)-a)/864e5);
 document.getElementById('mg').addEventListener('pointerdown',e=>{
   if(e.button!==0)return; const bar=e.target.closest('.g-bar.ed');
@@ -1384,7 +1387,8 @@ document.getElementById('mg').addEventListener('pointerdown',e=>{
   bar.setPointerCapture(e.pointerId); e.preventDefault();
 });
 document.getElementById('mg').addEventListener('pointermove',e=>{
-  if(!DRAG)return; const dx=e.clientX-DRAG.x0, dy=e.clientY-DRAG.y0;
+  if(!DRAG)return; if(DRAGMODE==='lock'){ if(Math.abs(e.clientX-DRAG.x0)>3||Math.abs(e.clientY-(DRAG.y0||0))>3)DRAG.blocked=true; return }
+  const dx=e.clientX-DRAG.x0, dy=e.clientY-DRAG.y0;
   if(Math.abs(dx)>3||(DRAG.canLink&&Math.abs(dy)>14)||(DRAG.alt&&Math.abs(dy)>3))DRAG.moved=true; if(!DRAG.moved)return;
   if(DRAG.canLink&&(Math.abs(dy)>14||DRAG.alt)){            // 無前案的任務：拖到另一個任務上放掉＝把它設成前案
     const hit=depDropAt(e.clientX,e.clientY,DRAG.r,DRAG.bar);
@@ -1424,17 +1428,22 @@ document.getElementById('mg').addEventListener('pointerdown',e=>{
   DRAG={bar,r,x0:e.clientX,mode:e.target.classList.contains('gh')?'resize':'move',pxPerDay:tb.clientWidth/sp,left0:bar.offsetLeft,w0:bar.offsetWidth,moved:false,dl:tb.querySelector('.dr')};
   bar.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
 });
-document.getElementById('mg').addEventListener('pointerup',e=>{
+document.getElementById('mg').addEventListener('pointerup',async e=>{
   if(!DRAG)return; const d=DRAG; DRAG=null; d.bar.style.transform=''; (d.gb||[]).forEach(x=>{x.bar.style.transform=''}); const dt=document.getElementById('dragTip'); if(dt)dt.remove();
   document.querySelectorAll('.g-bar.dp-target,.g-bar.dp-bad').forEach(b=>{b.classList.remove('dp-target','dp-bad'); const rw=b.closest('.g-row'); if(rw)rw.classList.remove('dp-target')});
+  if(d.blocked){render(); document.getElementById('msg').textContent='拖曳已鎖定：要移動任務請在上方「拖曳」選單改成「每次詢問」或「直接套用」（單擊看前後案、雙擊編輯仍可用）'; return}
   if(d.linkMode&&!d.link){d.bar.style.width=''; render(); document.getElementById('msg').textContent='已取消：沒有放在任何任務上'; return}
   if(d.link&&d.moved){ const q=byK[d.link.k]; d.bar.style.width='';
-    if(!q){render();return} pushUndo();
+    if(!q){render();return}
+    if(!await dragOk(`把「${q.name}」設為「${d.r.name}」的前案？`)){render(); document.getElementById('msg').textContent='已取消，沒有改動'; return}
+    pushUndo();
     d.r.sm='pred'; d.r.pred=d.alt?[...(d.r.pred||[]).filter(p=>p[0]!==q.k),[q.k,'FS',0]]:[[q.k,'FS',0]]; delete d.r.fix; setDirty(true); render();
     DEPK=CUR_ID+'|'+d.r.k; applyDep(); refreshPop();
     document.getElementById('msg').textContent=`已把「${q.name}」設為「${d.r.name}」的前案（緊接著做、延遲 0 工天${d.alt?'；原有前案保留，日期已依前案重排':''}）。要改關係或延遲請雙擊任務；按 ↶ 可復原`; return}
   if(!d.moved){if(d.group)openPopMulti(e.clientX,e.clientY); else {const bk=d.bar.dataset.bk; if(bk){if(DEPK!==bk){DEPK=bk;applyDep()}} else openPop(d.r,e.clientX,e.clientY)} return}   // 單擊＝看前後案；雙擊＝編輯（見 dblclick）
   const days=Math.round((e.clientX-d.x0)/d.pxPerDay); if(!days){render();return}
+  { const what=d.group?`一起${d.mode==='move'?'移動':'調整工期'}已選的 ${selKeys().length} 項`:`${d.mode==='move'?'移動':'調整工期'}「${d.r.name}」`;
+    if(!await dragOk(`${what}：${days>0?'+':''}${days} 天？`)){render(); document.getElementById('msg').textContent='已取消，沒有改動'; return} }
   pushUndo(); let warn='';
   if(d.group){
     const rs=selKeys().map(k=>byK[k]).filter(r=>r.sm!=='xls'&&r.t!==PH&&r.t!=='sum');
@@ -2357,6 +2366,7 @@ document.getElementById('curCase').onclick=()=>showTab('cases');
 document.getElementById('today').value=fd(new Date());
 const isDark=()=>{const a=document.documentElement.getAttribute('data-theme'); return a?a==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 function syncThemeBtn(){const dark=isDark();const t=document.getElementById('theme');t.textContent=dark?'☀':'☾';t.title=dark?'切換成白色模式':'切換成深色模式'}
+{const dm=document.getElementById('dragMode'); dm.value=DRAGMODE; dm.onchange=()=>{DRAGMODE=dm.value; try{localStorage.setItem('pm_dragmode',DRAGMODE)}catch{}; document.getElementById('msg').textContent='拖曳模式：'+dm.options[dm.selectedIndex].text}}
 document.getElementById('theme').addEventListener('click',()=>{
   const dark=!isDark(); document.documentElement.setAttribute('data-theme',dark?'dark':'light');
   try{localStorage.setItem('pm_theme',dark?'dark':'light')}catch{}
