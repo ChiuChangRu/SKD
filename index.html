@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
-<title>專案排程</title>
+<title>專案管理</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Carlito:wght@400;700&display=swap">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -271,6 +271,7 @@ section#gantt:not([hidden]),section#multi:not([hidden]){display:flex;flex-direct
 .legend .info{cursor:help;border:1px solid var(--line);border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:var(--mute)}
 .zoom input[type=range]{width:100px!important}
 @media (max-width:1100px){.bar,.bar2{flex-wrap:wrap}}
+.bar .tabs .tg{display:none}
 .pg{padding:12px 16px;max-width:1100px}
 .pg h2{font-size:14px;margin:4px 0 8px;padding-left:8px;border-left:3px solid var(--accent)}
 .pgbar{display:flex;gap:8px;margin:8px 0 10px}
@@ -437,13 +438,15 @@ body{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px
 
 /* 左側欄：分頁改成垂直排列，固定在左邊 */
 @media (min-width:760px){
- body{padding-left:116px!important}
- .bar .tabs{position:fixed;left:0;top:var(--barh,44px);bottom:0;width:104px;margin:0;padding:8px 6px;box-sizing:border-box;flex-direction:column;gap:3px;background:var(--chrome);border-right:1px solid var(--line);z-index:30;overflow-y:auto}
+ body{padding-left:136px!important}
+ .bar .tabs{position:fixed;left:0;top:var(--barh,44px);bottom:0;width:124px;margin:0;padding:8px 6px;box-sizing:border-box;flex-direction:column;gap:3px;background:var(--chrome);border-right:1px solid var(--line);z-index:30;overflow-y:auto}
  .bar .tabs .tab{text-align:left;padding:7px 10px;font-size:13px;border-radius:4px;width:100%}
  .bar .tabs .tab.on{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+ .bar .tabs .tg{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--mute);margin:12px 4px 3px;padding-bottom:2px;border-bottom:1px solid var(--line)}
+ .bar .tabs .tg:first-child{margin-top:2px}
  .bar .tabs .tab:not(.on):hover{background:color-mix(in srgb,var(--accent) 12%,var(--bg))}
- .bar{overflow:visible;margin-left:-116px;padding-left:12px}
- .bar .title{display:inline-block;width:92px;flex:none}
+ .bar{overflow:visible;margin-left:-136px;padding-left:12px}
+ .bar .title{display:inline-block;width:112px;flex:none}
 }
 
 /* ===== 外觀：深藍頁首＋米色底＋青綠／銅色（比照 PDCA 品質輔助系統） ===== */
@@ -492,19 +495,23 @@ table.sbt{border-collapse:separate;border-spacing:0;font-size:12.5px;font-varian
 .opi span,.opi small{white-space:nowrap}</style>
 
 <div class="bar">
-  <span class="title">📅 專案排程</span>
+  <span class="title">📅 專案管理</span>
   <button id="curCase" hidden type="button"></button><input type="date" id="today" hidden>
   <button class="act" id="btnAiSet" type="button" title="AI 小幫手設定：貼上你自己的 API key（只存在這個瀏覽器）" style="margin-left:8px">⚙ AI 設定</button>
   <span class="tabs">
-  <button class="tab on" data-t="cases" type="button" title="① 宣告／載入案件">① 案件</button>
-  <button class="tab" data-t="multi" type="button" title="② 甘特圖：勾選已載入的案件做比較">② 甘特圖</button>
-  <button class="tab" data-t="tbl" type="button" title="③ 編輯任務">③ 任務</button>
-  <button class="tab" data-t="dl" type="button" title="④ 下載 PLM／Excel">④ 下載</button>
-  <button class="tab" data-t="hr" type="button" title="每個人每週的負荷：誰超載、誰有空檔；並檢查哪些任務可以提前而人力不超載">人力分析</button>
+  <span class="tg">時程（甘特圖）</span>
+  <button class="tab on" data-t="cases" type="button" title="宣告／載入案件">案件</button>
+  <button class="tab" data-t="multi" type="button" title="甘特圖：勾選已載入的案件做比較">甘特圖</button>
+  <button class="tab" data-t="tbl" type="button" title="編輯任務">任務</button>
   <button class="tab" data-t="sub" type="button" title="各案件同類子任務的工期比較：找出超標、太緊、太鬆（可能是個案）">子任務分析</button>
+  <button class="tab" data-t="dl" type="button" title="下載 PLM／Excel">下載</button>
+  <span class="tg">金額（預算）</span>
   <button class="tab" data-t="cost" type="button" title="每個任務所需的費用：模具幾副、測試幾項、設備幾台；數量×單價（新台幣）">費用</button>
+  <span class="tg">人力（組織圖）</span>
+  <button class="tab" data-t="hr" type="button" title="每個人每週的負荷：誰超載、誰有空檔；並檢查哪些任務可以提前而人力不超載">人力分析</button>
   <button class="tab" data-t="wt" type="button" title="宣告各類工作的人力工時、回合數與等待天數（所有案件共用）">工時宣告</button>
   <button class="tab" data-t="org" type="button" title="組織圖：單位與人員">組織圖</button>
+  <span class="tg">說明</span>
   <button class="tab" data-t="rule" type="button">依據與規則</button>
   </span>
   <span class="edit-tools" id="editTools" style="visibility:hidden">
@@ -526,7 +533,7 @@ table.sbt{border-collapse:separate;border-spacing:0;font-size:12.5px;font-varian
 <main>
 <script>(()=>{const b=document.querySelector('.bar');if(!b)return;const f=()=>document.documentElement.style.setProperty('--barh',b.getBoundingClientRect().bottom+'px');f();addEventListener('resize',f);try{new ResizeObserver(f).observe(b)}catch{}})()</script>
 <section id="cases"><div class="pg dsh">
-  <div class="dh"><h2>專案總覽</h2><div class="dbtn"><button class="act primary" id="btnImpBk" type="button" title="匯入從專案排程匯出的備份 JSON（所有案件＋公司 Excel 範本），同編號的案件會被覆蓋">⬆ 匯入備份（全部案件）…</button><input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain" hidden><button class="act" id="btnExpBk" type="button" title="把所有案件（含組織圖）與公司 Excel 範本存成一個 JSON 備份檔">⬇ 匯出備份（全部案件）</button><button class="act" id="btnNew" type="button">＋ 新增案件</button><button class="act" id="btnImp" type="button" title="讀入鼎新 PLM 匯出的 XML，建立成新案件">＋ 匯入鼎新 PLM（XML）→ 新案件…</button><button class="act" id="btnReload" type="button">↻ 重新整理清單</button><input type="file" id="impFile" accept=".xml,application/xml,text/xml" hidden><button class="act" id="btnImpX" type="button" title="讀入公司制式進度管制表 .xlsx，每個分頁建立成一個案件">＋ 匯入公司 Excel（多分頁）→ 新案件…</button><input type="file" id="impXlsx" accept=".xlsx" hidden></div></div>
+  <div class="dh"><h2>專案總覽</h2><div class="dbtn"><button class="act primary" id="btnImpBk" type="button" title="匯入從專案管理匯出的備份 JSON（所有案件＋公司 Excel 範本），同編號的案件會被覆蓋">⬆ 匯入備份（全部案件）…</button><input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain" hidden><button class="act" id="btnExpBk" type="button" title="把所有案件（含組織圖）與公司 Excel 範本存成一個 JSON 備份檔">⬇ 匯出備份（全部案件）</button><button class="act" id="btnNew" type="button">＋ 新增案件</button><button class="act" id="btnImp" type="button" title="讀入鼎新 PLM 匯出的 XML，建立成新案件">＋ 匯入鼎新 PLM（XML）→ 新案件…</button><button class="act" id="btnReload" type="button">↻ 重新整理清單</button><input type="file" id="impFile" accept=".xml,application/xml,text/xml" hidden><button class="act" id="btnImpX" type="button" title="讀入公司制式進度管制表 .xlsx，每個分頁建立成一個案件">＋ 匯入公司 Excel（多分頁）→ 新案件…</button><input type="file" id="impXlsx" accept=".xlsx" hidden></div></div>
   <div class="dcard"><div class="dct">所有案件</div>
   <table class="lst" id="caseTbl"></table></div>
 </div></section>
@@ -2360,7 +2367,7 @@ const PM_API=(window.PM_API_BASE||'https://pm-schedule.gogoyankee.workers.dev');
 const pmPin=()=>{try{return sessionStorage.getItem('pm_pin')||''}catch{return ''}};
 function pmAskPin(msg){return new Promise(res=>{
   const o=document.createElement('div'); o.id='pmLock'; o.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center';
-  o.innerHTML='<form style="display:flex;flex-direction:column;gap:10px;width:min(320px,86vw)"><b style="font-size:20px;color:var(--ink)">📅 專案排程</b><span style="color:var(--mute);font-size:13px">請輸入 PIN</span><input type="password" autocomplete="current-password" style="font-size:16px;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"><span class="pmerr" style="color:var(--bad);font-size:13px;min-height:1.2em"></span><button class="act primary" type="submit">進入</button></form>';
+  o.innerHTML='<form style="display:flex;flex-direction:column;gap:10px;width:min(320px,86vw)"><b style="font-size:20px;color:var(--ink)">📅 專案管理</b><span style="color:var(--mute);font-size:13px">請輸入 PIN</span><input type="password" autocomplete="current-password" style="font-size:16px;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"><span class="pmerr" style="color:var(--bad);font-size:13px;min-height:1.2em"></span><button class="act primary" type="submit">進入</button></form>';
   document.body.appendChild(o); const f=o.querySelector('form'), i=o.querySelector('input'); o.querySelector('.pmerr').textContent=msg||''; i.focus();
   f.onsubmit=e=>{e.preventDefault(); const v=i.value.normalize('NFKC').trim(); if(!v)return; o.remove(); res(v)};
 })}
@@ -2562,7 +2569,7 @@ async function buildMd(ids,withHr,lite){
   for(const id of ids){ let j; try{ j=String(id)===CUR_ID?{meta:META,tasks:D}:await fetchCase(id)}catch{continue}
     const meta=String(id)===CUR_ID?META:(j.meta||{}); const c=caseRows(id,j,''); const e=ENTRIES.find(x=>String(x.id)===String(id));
     cs.push({id,meta,c,name:meta.name||(e?e.title.slice(PM_PREFIX.length):String(id)),leaf:c.rows.filter(r=>!r.sum)}) }
-  const L=[`# PM 甘特圖資料彙整`,'',`- 產出：專案排程，${today}`,`- 日期由工具依前置任務、工期與各案件行事曆計算；工天＝週一～五（行事曆含國定假日者再扣國定假日）`,`- 「*」＝推測或待確認`,'',
+  const L=[`# PM 甘特圖資料彙整`,'',`- 產出：專案管理，${today}`,`- 日期由工具依前置任務、工期與各案件行事曆計算；工天＝週一～五（行事曆含國定假日者再扣國定假日）`,`- 「*」＝推測或待確認`,'',
     '## 案件一覽','','| 代號 | 案件 | 檔案屬性 | 開始 | 完成 | 任務數 | 行事曆 | 版本 |','|---|---|---|---|---|---|---|---|'];
   const span=x=>x.leaf.length?[new Date(Math.min(...x.leaf.map(r=>+r.s))),new Date(Math.max(...x.leaf.map(r=>+r.f)))]:[null,null];
   for(const x of cs){const [a,b]=span(x); L.push(`| ${mdc(x.c.tag)} | ${mdc(x.name)} | ${mdc((KINDS.find(([k])=>k===x.meta.kind)||[])[1]||'未設定')} | ${a?fd(a):'—'} | ${b?fd(b):'—'} | ${x.leaf.length} | ${calWk(x.meta)?'六日休．國定假日照常':'六日休＋國定假日休'} | ${mdc(x.meta.version||'—')} |`)}
@@ -3344,7 +3351,7 @@ async function doBackupOut(){ const st=document.getElementById('msg');
   try{ st.textContent='整理備份…'; const list=await api('/entries'); const cases=[];
     for(const x of list){const j=await api('/entries/'+x.id); cases.push({id:String(x.id),title:j.title,body:j.body,n:x.n||0})}
     let tpl=null; const tr=await pmFetch('/api/tpl'); if(tr.ok)tpl=await tr.json();
-    await download(new Blob([JSON.stringify({kind:'pm-schedule-backup',v:1,at:new Date().toISOString(),cases,tpl})],{type:'application/json'}),`專案排程備份_${fd(new Date())}.json`);
+    await download(new Blob([JSON.stringify({kind:'pm-schedule-backup',v:1,at:new Date().toISOString(),cases,tpl})],{type:'application/json'}),`專案管理備份_${fd(new Date())}.json`);
     st.textContent=`已匯出備份（${cases.length} 個案件${tpl?'＋Excel 範本':''}）`;
   }catch(err){st.textContent='匯出備份失敗：'+err.message}
 }
@@ -3353,7 +3360,7 @@ document.getElementById('btnExpBk').onclick=doBackupOut;
 document.getElementById('btnImpBk').onclick=()=>document.getElementById('bkFile').click();
 document.getElementById('bkFile').addEventListener('change',async e=>{
   if(!e.target.files[0])return; const st=document.getElementById('msg'); const f=e.target.files[0]; e.target.value='';
-  try{ const j=JSON.parse(await f.text()); if(j.kind!=='pm-schedule-backup'||!Array.isArray(j.cases))throw new Error('不是專案排程的備份檔');
+  try{ const j=JSON.parse(await f.text()); if(j.kind!=='pm-schedule-backup'||!Array.isArray(j.cases))throw new Error('不是專案管理的備份檔');
     if(!await DLG.confirm(`匯入 ${j.cases.length} 個案件${j.tpl?'與 Excel 範本':''}？同編號的案件會被覆蓋。`))return;
     let ok=0; for(const c of j.cases){ st.textContent=`匯入中 ${++ok}/${j.cases.length}…`;
       const r=await pmFetch('/api/entries/'+encodeURIComponent(c.id),{method:'PUT',body:JSON.stringify({title:c.title,body:c.body,n:c.n||0})}); if(!r.ok)throw new Error(`${c.title||c.id}：HTTP ${r.status}`)}
