@@ -976,7 +976,7 @@ const BIGMS=/針具購買|針具.*到貨|^C\s?[0-3]\b|送件|領證|取證|試�
 function bigData(c){
   const m=phaseStats(c), po=k=>{const i=PH_ORDER.indexOf(k);return i<0?99:i}, ph=[...m.values()].sort((a,b)=>po(a.k)-po(b.k)||a.a-b.a);
   const lv=c.rows.filter(r=>!r.sum);
-  const ms=[]; for(const r of lv){ if(r.ms||BIGMS.test(r.name)){ const tool=/針具購買|針具.*到貨/.test(r.name); ms.push({n:tool?'針具到貨':r.name,d:new Date(+r.f),k:tool?'針具到貨':nrmN(r.name),w:r.wbs}); } }
+  const ms=[]; for(const r of lv){ if(r.ms||BIGMS.test(r.name)){ const tool=/針具購買|針具.*到貨/.test(r.name); ms.push({n:tool?'針具到貨':r.name,d:new Date(+r.f),k:tool?'針具到貨':nrmN(r.name),w:r.wbs,u:!!r.ms}); } }
   return {c,ph,ms};
 }
 function renderBig(sel,g){
@@ -2665,7 +2665,7 @@ function pptCostSlides(p,kind,title,pn){
 }
 // 重點里程碑清單：任務里程碑（右鍵設的＋關鍵節點）＋日期註記（右鍵加的註解），依日期排序並編號
 function pptMsList(d){
-  const L=d.ms.map(m=>({d:new Date(+m.d),n:String(m.n||'').replace(/^\s+/,''),w:m.w,t:1}));
+  const L=d.ms.filter(m=>m.u).map(m=>({d:new Date(+m.d),n:String(m.n||'').replace(/^\s+/,''),w:m.w,t:1}));   // 只列使用者自己定義的關鍵里程碑（任務右鍵設為里程碑）＋日期註記
   (META.marks||[]).forEach(m=>L.push({d:pd0(m.d),n:m.label||'註記',mark:1}));
   L.sort((a,b)=>a.d-b.d); L.forEach((x,i)=>x.no=i+1); return L}
 function pptBigSlide(p,pn,sfx=''){
@@ -2714,7 +2714,7 @@ function pptBigSlide(p,pn,sfx=''){
   const yl=y0+HH+n*rh+.12;
   if(ML.length){
     const sh=ML.slice(0,10), half=Math.ceil(sh.length/2), cw=[.34,.95,3.17];
-    s.addText('重點里程碑（橘＝子任務、藍＝大項期間、◆＝任務里程碑、紅色虛線＝日期註記）',{x:TX,y:yl,w:8.9,h:.24,fontSize:10,bold:true,fontFace:PPT_FONT,color:PPT_CLR.line,margin:0,valign:'middle'});
+    s.addText('關鍵里程碑（橘＝子任務、藍＝大項期間、◆＝任務里程碑、紅色虛線＝日期註記）',{x:TX,y:yl,w:8.9,h:.24,fontSize:10,bold:true,fontFace:PPT_FONT,color:PPT_CLR.line,margin:0,valign:'middle'});
     const mr=[]; for(let r=0;r<half;r++){ const row=[]; [sh[r],sh[r+half]].forEach(m=>{
         if(!m){row.push({text:'',options:{...base,border:bd}},{text:'',options:{...base}},{text:'',options:{...base}});return}
         const fn=pptFit(m.n,cw[2]-.12,10,7.5,1), fill=(r%2===0)?{color:PPT_CLR.row}:undefined;
@@ -2722,11 +2722,11 @@ function pptBigSlide(p,pn,sfx=''){
       mr.push(row) }
     s.addTable(mr,{x:TX,y:yl+.26,w:8.92,colW:[...cw,...cw].map(v=>v*8.92/8.92),rowH:.25,margin:[0,.04,0,.04]});
     if(ML.length>10)s.addText(`其餘 ${ML.length-10} 項里程碑未列出（見附件或 Excel）`,{x:TX,y:yl+.26+half*.25+.03,w:8.9,h:.2,fontSize:8,fontFace:PPT_FONT,color:'555555',margin:0});
-  } else s.addText('橫條＝大項（開始→完成，天數為日曆天）。尚未設定里程碑：在甘特圖的條塊或日期軸按右鍵可新增。',{x:TX,y:yl,w:8.9,h:.3,fontSize:9,fontFace:PPT_FONT,color:'555555',margin:0});
+  } else s.addText('橫條＝大項（開始→完成，天數為日曆天）。尚未定義關鍵里程碑：在甘特圖的條塊按右鍵設為里程碑，或在日期軸按右鍵加註解。',{x:TX,y:yl,w:8.9,h:.3,fontSize:9,fontFace:PPT_FONT,color:'555555',margin:0});
 }
 // 人力占比（附件）：圓環圖＋人員人週表
-function pptHrSlide(p,pn,sfx=''){
-  const nm=META.name||'', s=pptChrome(p,`${nm}－人力占比${sfx}`,pn());
+function pptHrSlide(p,pn,sfx='',ax=''){
+  const nm=META.name||'', s=pptChrome(p,`${nm}－${ax?ax+'　':''}人力占比${sfx}`,pn());
   const bd={type:'solid',pt:1,color:PPT_CLR.line}, base={fontFace:PPT_FONT,valign:'middle',border:bd,color:'000000',fontSize:12};
   const H1=hrCompute(true), tt={}; for(const q in H1.load)tt[q]=Object.values(H1.load[q]).reduce((a,b)=>a+b,0);
   const T=Object.values(tt).reduce((a,b)=>a+b,0);
@@ -2829,8 +2829,9 @@ async function pptBuild(sel){
   const p=new PptxGenJS(); p.layout='LAYOUT_4x3'; p.title=(META.name||'專案管理')+' 簡報'; let n=0; const pn=()=>++n, nm=META.name||'';
   if(sel.mode==='brief'){   // 濃縮報告版：第 1 頁大項圖＋里程碑、第 2 頁預算綜整（依類別）、第 3 頁組織圖（人力），其餘當附件放後面
     pptBigSlide(p,pn); pptBudgetSumSlide(p,pn); await pptOrgSlide(p,pn);
-    if(sel.cost){pptCostSlides(p,'資本支出',`${nm}－資本支出預算說明（附件）`,pn); pptCostSlides(p,'費用',`${nm}－費用預算說明（附件）`,pn)}
-    if(sel.org)pptHrSlide(p,pn,'（附件）');
+    let ak=0; const AX=()=>'附錄'+'一二三四五六七八九十'[ak++];
+    if(sel.cost){pptCostSlides(p,'資本支出',`${nm}－${AX()}　資本支出預算明細`,pn); pptCostSlides(p,'費用',`${nm}－${AX()}　費用預算明細`,pn)}
+    if(sel.org)pptHrSlide(p,pn,'',AX());
   } else {
     if(sel.big)pptBigSlide(p,pn);
     if(sel.cost){pptBudgetSumSlide(p,pn); pptCostSlides(p,'資本支出',`${nm}－資本支出預算說明`,pn); pptCostSlides(p,'費用',`${nm}－費用預算說明（測試費用等）`,pn)}
@@ -2852,7 +2853,7 @@ function renderDl(){
     <div class="meta">檔案屬性：<b>${esc(kd)}</b>　｜　版本 ${esc(META.version||'—')}　更新 ${esc(META.updated||'—')}　｜　${D.filter(r=>r.t!==PH&&r.t!=='sum').length} 個任務　${t0?fd(t0)+' → '+fd(t1):''}　｜　行事曆：${USE_HOL?'六日休＋國定假日休':'六日休（週一～五）．國定假日照常'}${ent?'　｜　資料編號 '+esc(ent.id):''}</div>
     ${others.length?`<div class=\"sub\">其他已勾選的案件不會包含在下載裡。</div>`:''}</div>${warn}
   <div class="dlc"><h3>文件宣告（勾選要下載的文件）</h3><p>時程表＝公司制式 Excel；其餘（大項排程圖、預算表、組織圖）輸出成公司 PPT 格式（4:3，BIOTEQ 標誌、淡紫列表格）。內容取自上方這個案件。</p>
-    <div style="margin:6px 0 8px"><b>簡報版型</b>　<label><input type="radio" name="ppmode" data-pm="full" ${DLSEL.mode!=='brief'?'checked':''}> 明細版（勾選的每項各自完整頁面）</label>　<label><input type="radio" name="ppmode" data-pm="brief" ${DLSEL.mode==='brief'?'checked':''}> 濃縮報告版（第 1 頁大項圖＋里程碑、第 2 頁預算綜整、第 3 頁組織圖（人力）；勾選的預算表（明細）、組織圖（人力占比）放在後面當附件）</label></div>
+    <div style="margin:6px 0 8px"><b>簡報版型</b>　<label><input type="radio" name="ppmode" data-pm="full" ${DLSEL.mode!=='brief'?'checked':''}> 明細版（勾選的每項各自完整頁面）</label>　<label><input type="radio" name="ppmode" data-pm="brief" ${DLSEL.mode==='brief'?'checked':''}> 濃縮報告版（第 1 頁大項甘特圖＋我定義的關鍵里程碑、第 2 頁費用（依類別）、第 3 頁人力（組織圖）；勾選的預算表（明細）、組織圖（人力占比）依序放在後面當附錄一、附錄二…）</label></div>
     ${DLSEL_ITEMS.map(([k,t,h])=>`<label style="display:block;margin:3px 0"><input type="checkbox" data-dd="${k}" ${DLSEL[k]?'checked':''}> <b>${t}</b> <span class="na">${h}</span></label>`).join('')}
     <div style="margin-top:8px"><button class="act primary" data-dl="sel" type="button">⬇ 下載所選文件</button> <span class="na" id="dlSelMsg"></span></div></div>
   <div class="dlc"><h3>鼎新 PLM（MS Project XML）</h3>${USE_HOL?'<p><b>注意：</b>本案件行事曆含國定假日，PLM 只扣六日，匯入後 PLM 重算的日期可能提早幾天*。</p>':''}<button class="act primary" data-dl="plm" type="button">⬇ 下載「${nm}」的 PLM XML</button></div>
