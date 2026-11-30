@@ -2724,35 +2724,22 @@ function pptBigSlide(p,pn,sfx=''){
     if(ML.length>10)s.addText(`其餘 ${ML.length-10} 項里程碑未列出（見附件或 Excel）`,{x:TX,y:yl+.26+half*.25+.03,w:8.9,h:.2,fontSize:8,fontFace:PPT_FONT,color:'555555',margin:0});
   } else s.addText('橫條＝大項（開始→完成，天數為日曆天）。尚未設定里程碑：在甘特圖的條塊或日期軸按右鍵可新增。',{x:TX,y:yl,w:8.9,h:.3,fontSize:9,fontFace:PPT_FONT,color:'555555',margin:0});
 }
-// 濃縮報告版第 2 頁：預算＋人力
-function pptSumSlide(p,pn){
-  const nm=META.name||'', s=pptChrome(p,`${nm}－預算與人力`,pn());
-  const bd={type:'solid',pt:1,color:PPT_CLR.line}, base={fontFace:PPT_FONT,valign:'middle',border:bd,color:'000000',fontSize:11};
-  const kinds=['資本支出','費用'], grp=k=>{const m=new Map(); pptCostItems(k).forEach(x=>{const o=m.get(x.cat)||{n:0,v:0,u:0}; o.n++; if(x.amt==null)o.u++; else o.v+=x.amt; m.set(x.cat,o)}); return [...m]};
-  const sums=kinds.map(k=>grp(k).reduce((a,[,o])=>a+o.v,0)), tot=sums[0]+sums[1];
-  s.addText('預算',{x:.63,y:1.35,w:2,h:.3,fontSize:14,bold:true,fontFace:PPT_FONT,margin:0});
-  s.addText(`合計費用估計: ${pptK(tot)}千元`,{x:.63,y:1.68,w:4.3,h:.4,fontSize:16,bold:true,fontFace:PPT_FONT,color:PPT_CLR.blue,margin:0,valign:'middle'});
-  s.addText('單位:新台幣，千元',{x:3.0,y:1.35,w:1.95,h:.3,fontSize:9,bold:true,fontFace:'Microsoft JhengHei',align:'right',margin:0});
-  const Hc=t=>({text:t,options:{...base,align:'center',bold:true,fill:{color:PPT_CLR.row}}}), rows=[[Hc('類別'),Hc('項數'),Hc('預估金額')]];
-  kinds.forEach((k,ki)=>{ const g=grp(k); if(!g.length)return;
-    g.forEach(([c,o],i)=>rows.push([{text:c,options:{...base,align:'center'}},{text:String(o.n)+(o.u?`（${o.u}待定）`:''),options:{...base,align:'center',fontSize:o.u?9:11}},{text:pptK(o.v),options:{...base,align:'center',color:PPT_CLR.blue}}]));
-    rows.push([{text:k+'小計',options:{...base,bold:true,align:'center',colspan:2,fill:{color:PPT_CLR.row}}},{text:pptK(sums[ki]),options:{...base,bold:true,align:'center',color:PPT_CLR.blue,fill:{color:PPT_CLR.row}}}]) });
-  rows.push([{text:'合　計',options:{...base,fontSize:14,bold:true,align:'center',colspan:2}},{text:pptK(tot),options:{...base,fontSize:14,bold:true,align:'center',color:PPT_CLR.blue}}]);
-  if(rows.length===2)rows.splice(1,0,[{text:'（尚未建立預算項目）',options:{...base,colspan:3,align:'center'}}]);
-  s.addTable(rows,{x:.63,y:2.2,w:4.3,colW:[1.9,1.3,1.1],rowH:.32,margin:[0,.05,0,.05]});
-  // 人力
-  s.addText('人力',{x:5.2,y:1.35,w:2,h:.3,fontSize:14,bold:true,fontFace:PPT_FONT,margin:0});
+// 人力占比（附件）：圓環圖＋人員人週表
+function pptHrSlide(p,pn,sfx=''){
+  const nm=META.name||'', s=pptChrome(p,`${nm}－人力占比${sfx}`,pn());
+  const bd={type:'solid',pt:1,color:PPT_CLR.line}, base={fontFace:PPT_FONT,valign:'middle',border:bd,color:'000000',fontSize:12};
   const H1=hrCompute(true), tt={}; for(const q in H1.load)tt[q]=Object.values(H1.load[q]).reduce((a,b)=>a+b,0);
   const T=Object.values(tt).reduce((a,b)=>a+b,0);
-  if(!(T>0)){ s.addText('此案件尚無可計算的人力（主辦欄需為人名）',{x:5.2,y:2.2,w:4.3,h:.4,fontSize:11,fontFace:PPT_FONT,margin:0}); return }
+  if(!(T>0)){ s.addText('此案件尚無可計算的人力（主辦欄需為人名）',{x:.63,y:2,w:8,h:.4,fontSize:14,fontFace:PPT_FONT,margin:0}); return }
   const al=Object.entries(tt).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]), mn=al.filter(([,v])=>v/T>=.05), ot=al.filter(([,v])=>v/T<.05), ov=ot.reduce((a,[,v])=>a+v,0);
   const sl=mn.map(([n,v])=>({n,v})); if(ot.length)sl.push({n:`其他（${ot.length} 人）`,v:ov});
   const clr=sl.map((_,i)=>HRPIE_CLR[i%HRPIE_CLR.length].replace('#',''));
-  s.addText(`主角：${sl[0].n}（${(sl[0].v/T*100).toFixed(0)}%）`+(sl.length>1&&!sl[1].n.startsWith('其他')?`、${sl[1].n}（${(sl[1].v/T*100).toFixed(0)}%）`:''),{x:5.2,y:1.68,w:4.35,h:.4,fontSize:12,bold:true,fontFace:PPT_FONT,color:PPT_CLR.blue,margin:0,valign:'middle'});
-  s.addChart(p.charts.DOUGHNUT,[{name:'人週',labels:sl.map(x=>x.n),values:sl.map(x=>+x.v.toFixed(2))}],{x:5.1,y:2.15,w:4.5,h:2.7,holeSize:50,showLegend:true,legendPos:'r',legendFontFace:PPT_FONT,legendFontSize:10,showPercent:true,showValue:false,showLabel:false,dataLabelColor:'FFFFFF',dataLabelFontSize:9,dataLabelFontBold:true,chartColors:clr});
-  const hr=[[Hc('人員'),Hc('人週'),Hc('占比')]]; sl.slice(0,8).forEach((x,i)=>hr.push([{text:x.n,options:{...base,align:'left',fontSize:10,fill:i%2===0?{color:PPT_CLR.row}:undefined}},{text:x.v.toFixed(1),options:{...base,align:'center',fontSize:10,fill:i%2===0?{color:PPT_CLR.row}:undefined}},{text:(x.v/T*100).toFixed(1)+'%',options:{...base,align:'center',fontSize:10,color:PPT_CLR.blue,fill:i%2===0?{color:PPT_CLR.row}:undefined}}]));
-  s.addTable(hr,{x:5.2,y:4.95,w:4.35,colW:[2.35,1.0,1.0],rowH:.27,margin:[0,.05,0,.05]});
-  s.addText('人週＝各週負荷加總（1 人全職 1 週＝1）；占比 <5% 歸入「其他」。',{x:5.2,y:4.95+.27*hr.length+.04,w:4.35,h:.22,fontSize:8,fontFace:PPT_FONT,color:'555555',margin:0});
+  s.addText(`主角：${sl[0].n}（${(sl[0].v/T*100).toFixed(0)}%）`+(sl.length>1&&!sl[1].n.startsWith('其他')?`、${sl[1].n}（${(sl[1].v/T*100).toFixed(0)}%）`:''),{x:.63,y:1.35,w:8.9,h:.45,fontSize:16,bold:true,fontFace:PPT_FONT,color:PPT_CLR.blue,margin:0,valign:'middle'});
+  s.addChart(p.charts.DOUGHNUT,[{name:'人週',labels:sl.map(x=>x.n),values:sl.map(x=>+x.v.toFixed(2))}],{x:.5,y:1.95,w:4.8,h:4.4,holeSize:50,showLegend:true,legendPos:'b',legendFontFace:PPT_FONT,legendFontSize:11,showPercent:true,showValue:false,showLabel:false,dataLabelColor:'FFFFFF',dataLabelFontSize:11,dataLabelFontBold:true,chartColors:clr});
+  const Hc=t=>({text:t,options:{...base,align:'center',bold:true,fill:{color:PPT_CLR.row}}}), hr=[[Hc('人員'),Hc('人週'),Hc('占比')]];
+  sl.slice(0,12).forEach((x,i)=>{const f=i%2===0?{color:PPT_CLR.row}:undefined; hr.push([{text:x.n,options:{...base,align:'left',fill:f}},{text:x.v.toFixed(1),options:{...base,align:'center',fill:f}},{text:(x.v/T*100).toFixed(1)+'%',options:{...base,align:'center',color:PPT_CLR.blue,fill:f}}])});
+  s.addTable(hr,{x:5.5,y:2.1,w:4.05,colW:[2.2,.9,.95],rowH:.34,margin:[0,.06,0,.06]});
+  s.addText('人週＝各週負荷加總（1 人全職 1 週＝1）；占比 <5% 歸入「其他」。',{x:.63,y:6.55,w:8.9,h:.25,fontSize:10,fontFace:PPT_FONT,color:'555555',margin:0});
 }
 // 預算綜整（一頁）：依費用類別（不是期程）列金額與占比，並說明各類別的主要支出項目
 function pptBudgetSumSlide(p,pn,sfx=''){
@@ -2840,10 +2827,10 @@ function pptxLoad(){ if(window.PptxGenJS)return Promise.resolve(); if(PPTX_P)ret
 async function pptBuild(sel){
   await pptxLoad();
   const p=new PptxGenJS(); p.layout='LAYOUT_4x3'; p.title=(META.name||'專案管理')+' 簡報'; let n=0; const pn=()=>++n, nm=META.name||'';
-  if(sel.mode==='brief'){   // 濃縮報告版：第 1 頁大項圖＋里程碑、第 2 頁預算＋人力，其餘當附件放後面
-    pptBigSlide(p,pn); pptSumSlide(p,pn);
-    if(sel.cost){pptBudgetSumSlide(p,pn,'（附件）'); pptCostSlides(p,'資本支出',`${nm}－資本支出預算說明（附件）`,pn); pptCostSlides(p,'費用',`${nm}－費用預算說明（附件）`,pn)}
-    if(sel.org)await pptOrgSlide(p,pn,'（附件）');
+  if(sel.mode==='brief'){   // 濃縮報告版：第 1 頁大項圖＋里程碑、第 2 頁預算綜整（依類別）、第 3 頁組織圖（人力），其餘當附件放後面
+    pptBigSlide(p,pn); pptBudgetSumSlide(p,pn); await pptOrgSlide(p,pn);
+    if(sel.cost){pptCostSlides(p,'資本支出',`${nm}－資本支出預算說明（附件）`,pn); pptCostSlides(p,'費用',`${nm}－費用預算說明（附件）`,pn)}
+    if(sel.org)pptHrSlide(p,pn,'（附件）');
   } else {
     if(sel.big)pptBigSlide(p,pn);
     if(sel.cost){pptBudgetSumSlide(p,pn); pptCostSlides(p,'資本支出',`${nm}－資本支出預算說明`,pn); pptCostSlides(p,'費用',`${nm}－費用預算說明（測試費用等）`,pn)}
@@ -2865,7 +2852,7 @@ function renderDl(){
     <div class="meta">檔案屬性：<b>${esc(kd)}</b>　｜　版本 ${esc(META.version||'—')}　更新 ${esc(META.updated||'—')}　｜　${D.filter(r=>r.t!==PH&&r.t!=='sum').length} 個任務　${t0?fd(t0)+' → '+fd(t1):''}　｜　行事曆：${USE_HOL?'六日休＋國定假日休':'六日休（週一～五）．國定假日照常'}${ent?'　｜　資料編號 '+esc(ent.id):''}</div>
     ${others.length?`<div class=\"sub\">其他已勾選的案件不會包含在下載裡。</div>`:''}</div>${warn}
   <div class="dlc"><h3>文件宣告（勾選要下載的文件）</h3><p>時程表＝公司制式 Excel；其餘（大項排程圖、預算表、組織圖）輸出成公司 PPT 格式（4:3，BIOTEQ 標誌、淡紫列表格）。內容取自上方這個案件。</p>
-    <div style="margin:6px 0 8px"><b>簡報版型</b>　<label><input type="radio" name="ppmode" data-pm="full" ${DLSEL.mode!=='brief'?'checked':''}> 明細版（勾選的每項各自完整頁面）</label>　<label><input type="radio" name="ppmode" data-pm="brief" ${DLSEL.mode==='brief'?'checked':''}> 濃縮報告版（第 1 頁大項圖＋里程碑、第 2 頁預算＋人力；勾選的預算表／組織圖放在後面當附件）</label></div>
+    <div style="margin:6px 0 8px"><b>簡報版型</b>　<label><input type="radio" name="ppmode" data-pm="full" ${DLSEL.mode!=='brief'?'checked':''}> 明細版（勾選的每項各自完整頁面）</label>　<label><input type="radio" name="ppmode" data-pm="brief" ${DLSEL.mode==='brief'?'checked':''}> 濃縮報告版（第 1 頁大項圖＋里程碑、第 2 頁預算綜整、第 3 頁組織圖（人力）；勾選的預算表（明細）、組織圖（人力占比）放在後面當附件）</label></div>
     ${DLSEL_ITEMS.map(([k,t,h])=>`<label style="display:block;margin:3px 0"><input type="checkbox" data-dd="${k}" ${DLSEL[k]?'checked':''}> <b>${t}</b> <span class="na">${h}</span></label>`).join('')}
     <div style="margin-top:8px"><button class="act primary" data-dl="sel" type="button">⬇ 下載所選文件</button> <span class="na" id="dlSelMsg"></span></div></div>
   <div class="dlc"><h3>鼎新 PLM（MS Project XML）</h3>${USE_HOL?'<p><b>注意：</b>本案件行事曆含國定假日，PLM 只扣六日，匯入後 PLM 重算的日期可能提早幾天*。</p>':''}<button class="act primary" data-dl="plm" type="button">⬇ 下載「${nm}」的 PLM XML</button></div>
