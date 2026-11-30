@@ -238,7 +238,7 @@ section#gantt:not([hidden]),section#multi:not([hidden]){display:flex;flex-direct
 .cv td.num{text-align:right}.cv td.na{color:var(--mute);text-align:center}.cv .up{color:var(--bad);font-weight:700}.cv .dn{color:#3f8f5f;font-weight:700}.cv .auto{color:var(--mute)}
 .dlwho{border:2px solid var(--accent);border-radius:6px;padding:10px 14px;margin:6px 0 12px;background:var(--chrome2)}.dlwho .lb{font-size:12px;color:var(--mute)}.dlwho .nm{font-size:20px;font-weight:700;margin:2px 0 4px}.dlwho .meta{font-size:13px}.dlwho .sub{font-size:12px;color:var(--mute);margin-top:4px}
 .cv input.pmemo{width:280px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}.cv input.pmemo.wide{width:min(560px,70%)}.cv .mm{font-size:12px;color:var(--ink);padding:0 0 4px;white-space:normal}
-.hrctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.hrctl input{width:58px;font:inherit;padding:2px 4px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.hrpie{margin:8px 0 14px}.hrpie h3{margin:6px 0}.hrpie-b{display:flex;gap:22px;align-items:center;flex-wrap:wrap}.hrctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.hrctl input{width:58px;font:inherit;padding:2px 4px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .hrs{overflow:auto;max-height:68vh;border:1px solid var(--line)}.hrt{border-collapse:separate;border-spacing:0;font-size:11px}.hrt th,.hrt td{border-right:1px solid var(--line2,var(--line));border-bottom:1px solid var(--line2,var(--line));padding:0;text-align:center;white-space:nowrap}
 .hrt thead th{position:sticky;top:0;background:var(--chrome2);z-index:2;padding:2px 3px;font-weight:600}.hrt thead tr:nth-child(2) th{top:21px;font-size:10px;font-weight:400;min-width:34px}.hrt .hmo{text-align:left;font-size:11px}
 .hrt .hn{position:sticky;left:0;background:var(--bg);z-index:3;text-align:left;padding:2px 8px;min-width:76px}.hrt thead .hn{background:var(--chrome2);z-index:4}
@@ -3205,15 +3205,15 @@ function whoShort(r){const t=hrTok(r.rd); if(!t.length)return ''; const ps=Objec
 function hrW(rd,hw){const all=hrTok(rd), ps=all.filter(hrIsP), ex=all.filter(n=>!hrIsP(n)); const m={}; if(ps.length===1)m[ps[0]]=1; else if(ps.length>1){m[ps[0]]=.75; for(const n of ps.slice(1))m[n]=.25/(ps.length-1);
     if(hw&&typeof hw==='object'){const t=ps.reduce((q,n)=>q+(+hw[n]||0),0); if(t>0){for(const n of ps){const v=(+hw[n]||0)/t; if(v>0)m[n]=v; else delete m[n]}}}} return {m,ex}}
 const monOf=d=>{const x=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())); x.setUTCDate(x.getUTCDate()-((x.getUTCDay()+6)%7)); return x};
-function hrCases(){
-  const ids=HR.scope==='cur'?[CUR_ID]:[...LOADED]; const out=[];
+function hrCases(onlyCur){
+  const ids=(onlyCur||HR.scope==='cur')?[CUR_ID]:[...LOADED]; const out=[];
   for(const id of ids){const isCur=id===CUR_ID; const j=isCur?{meta:META,tasks:D}:CASES[id]; if(!j)continue;
     let c; try{c=caseRows(id,j,'pa')}catch{continue} const meta=isCur?META:(j.meta||{});
     out.push({id,tag:c.tag,name:c.name,rows:c.rows.filter(r=>!r.sum&&r.s&&r.f),skip:new Set(meta.hrSkip||[])})}
   return out;
 }
-function hrCompute(){
-  const cs=hrCases(), load={}, items={}, excl=new Map(); let nTask=0,nNo=0;
+function hrCompute(onlyCur){
+  const cs=hrCases(onlyCur), load={}, items={}, excl=new Map(); let nTask=0,nNo=0;
   for(const c of cs)for(const r of c.rows){
     const {m,ex}=hrW(r.rd,r.hw); ex.forEach(x=>excl.set(x,(excl.get(x)||0)+1)); const ps=Object.keys(m); if(!ps.length){nNo++;continue} nTask++;
     const sk=c.skip.has(r.k), key=c.id+'|'+r.k, ri=hrI(r), WH=wtHours(r), nwd=WH!=null?cntWd(r.s,r.f):1;
@@ -3241,6 +3241,23 @@ function hrAccel(H,hi){
       if(capW>=Math.min(preW,26)&&!block)block='' }
     rows.push({r,wbs:wm[r.k][0],rd:r.rd,slack,preW,capW:ps.length?capW:preW,rec:Math.min(preW,ps.length?capW:preW),block,noP:!ps.length||skip.has(r.k)})}
   return rows.sort((a,b)=>b.rec-a.rec||b.slack-a.slack);
+}
+const HRPIE_CLR=['#4F7F7A','#B87333','#3b82c4','#7a5cb8','#3f8f5f','#d4a017','#c0504d','#2f9ea8','#8a6d3b'];
+function hrPie(){
+  const H1=hrCompute(true); const tot={}; for(const p in H1.load)tot[p]=Object.values(H1.load[p]).reduce((a,b)=>a+b,0);
+  const T=Object.values(tot).reduce((a,b)=>a+b,0), nm=esc(META.name||'');
+  if(!(T>0))return `<div class="hrpie"><h3>人力占比（編輯中案件）</h3><p class="note">編輯中案件沒有可計算的人力（主辦欄要是人名；或任務都已設為「不占人力」）。</p></div>`;
+  const all=Object.entries(tot).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]), main=all.filter(([,v])=>v/T>=.05), oth=all.filter(([,v])=>v/T<.05), ov=oth.reduce((a,[,v])=>a+v,0);
+  const sl=main.map(([p,v],i)=>({n:p,v,c:HRPIE_CLR[i%HRPIE_CLR.length]})); if(oth.length)sl.push({n:'其他',v:ov,c:'#9aa0a6',who:oth.map(([p,v])=>`${p} ${(v/T*100).toFixed(1)}%`).join('、'),k:oth.length});
+  const R=88,r=52,cx=100,cy=100; let a0=-Math.PI/2, paths='';
+  for(const x of sl){const f=x.v/T, a1=a0+f*2*Math.PI, big=f>.5?1:0, P=(rr,a)=>`${(cx+rr*Math.cos(a)).toFixed(2)} ${(cy+rr*Math.sin(a)).toFixed(2)}`;
+    paths+=f>=.9999?`<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="${x.c}" stroke-width="${R-r}"><title>${esc(x.n)} 100%</title></circle>`
+      :`<path d="M${P(R,a0)} A${R} ${R} 0 ${big} 1 ${P(R,a1)} L${P(r,a1)} A${r} ${r} 0 ${big} 0 ${P(r,a0)} Z" fill="${x.c}" stroke="var(--bg)" stroke-width="1.5"><title>${esc(x.n)}　${x.v.toFixed(1)} 人週（${(f*100).toFixed(1)}%）${x.who?'\n'+esc(x.who):''}</title></path>`; a0=a1}
+  const top=sl[0], lead=`主角：<b>${esc(top.n)}</b>（${(top.v/T*100).toFixed(0)}%）`+(sl.length>1&&sl[1].n!=='其他'?`、<b>${esc(sl[1].n)}</b>（${(sl[1].v/T*100).toFixed(0)}%）`:'');
+  return `<div class="hrpie"><h3>人力占比（編輯中案件：${nm}）</h3>
+    <div class="hrpie-b"><svg viewBox="0 0 200 200" width="210" height="210" role="img" aria-label="人力占比圓餅圖">${paths}<text x="100" y="95" text-anchor="middle" font-size="24" font-weight="700" fill="var(--ink)">${T.toFixed(0)}</text><text x="100" y="114" text-anchor="middle" font-size="11" fill="var(--mute)">人週合計</text></svg>
+    <div><p style="margin:0 0 6px">${lead}</p><table class="hrdetT"><thead><tr><th></th><th>人員</th><th>人週</th><th>占比</th></tr></thead><tbody>${sl.map(x=>`<tr><td><i style="display:inline-block;width:11px;height:11px;border-radius:2px;background:${x.c}"></i></td><td>${esc(x.n)}${x.k?`（${x.k} 人）`:''}${x.who?`<div class="na" style="font-size:11px;max-width:300px;white-space:normal">${esc(x.who)}</div>`:''}</td><td class="num">${x.v.toFixed(1)}</td><td class="num">${(x.v/T*100).toFixed(1)}%</td></tr>`).join('')}</tbody></table>
+    <p class="note" style="margin-top:6px">人週＝各週負荷加總（1 人全職 1 週＝1，依「工時宣告」；未宣告的任務用預設工時）。占比 &lt; 5% 的人歸入「其他」。已設為「不占人力」的任務不計。與下方範圍／納入設定無關，固定看編輯中案件的整個期程。</p></div></div></div>`;
 }
 function renderHr(){
   const body=document.getElementById('hrBody'); if(!body)return;
@@ -3270,6 +3287,7 @@ function renderHr(){
     排序 <select id="hrSort"><option value="peak">尖峰負荷高→低</option><option value="name">姓名</option></select></div>
   <p class="note">納入案件：${H.cs.map(c=>`<b>${esc(c.tag)}</b> ${esc(c.name)}`).join('、')||'—'}　｜　${H.people.length} 位人員、${H.nTask} 個任務納入計算；<b>${H.nNo}</b> 個任務因主辦欄不是人名（例如職稱、單位）而<b>未列入</b>${H.excl.size?`（未列入的稱呼：${[...H.excl.keys()].slice(0,14).map(esc).join('、')}${H.excl.size>14?'…':''}）`:''}。<br>
   <span style="color:#3a78b8">藍＝閒置</span>、<span style="color:#2f9a58">綠＝正常</span>、<span style="color:#c97a10">橘＝需加班</span>、<span style="color:#c43a3a">紅＝超載</span>、空白＝當週沒有任務　<span class="note" title="容量：一週 40 小時＝100%；週六加班 8 小時 → 上限 48/40＝120%。每人每週負荷＝該週各任務占用工作日 ÷ 5 × 占比 × 係數 ${HR.k}（依 邱長儒 半自動簽核版 2027/2/15～3/8 最忙 4 週＝150% 校正）× 參考工期÷目前工期；有工時宣告的任務改用「人力工時 ÷ 工作日 ÷ 40」。多人共同負責時第一位 75%、其餘平分 25%*（兩人以上時的分法為推測）。" style="cursor:help">ⓘ 算法</span></p>
+  ${hrPie()}
   <div class="hrs"><table class="hrt"><thead><tr><th rowspan="2" class="hn">人員</th><th rowspan="2" title="範圍內最高的單週負荷">尖峰</th><th rowspan="2" title="超載的週數（最長連續）">超載週</th><th rowspan="2" title="在這個人有任務的期間內，低於閒置門檻的週數（最長連續）">空檔週</th>${mrow}</tr><tr>${wrow}</tr></thead><tbody>`;
   for(const s of st){
     h+=`<tr><th class="hn">${esc(s.p)}</th><td class="num ${s.peak>hi+1e-9?'bad':''}">${Math.round(s.peak*100)}%</td><td class="num ${s.over?'bad':''}">${s.over?`${s.over}（連${s.maxRun}）`:'—'}</td><td class="num">${s.idle?`${s.idle}（連${s.maxIdle}）`:'—'}</td>`;
