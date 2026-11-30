@@ -272,6 +272,7 @@ section#gantt:not([hidden]),section#multi:not([hidden]){display:flex;flex-direct
 .zoom input[type=range]{width:100px!important}
 @media (max-width:1100px){.bar,.bar2{flex-wrap:wrap}}
 .bar .tabs .tg{display:none}
+#sbgrip{display:none}
 .pg{padding:12px 16px;max-width:1100px}
 .pg h2{font-size:14px;margin:4px 0 8px;padding-left:8px;border-left:3px solid var(--accent)}
 .pgbar{display:flex;gap:8px;margin:8px 0 10px}
@@ -438,17 +439,20 @@ body{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px
 
 /* 左側欄：分頁改成垂直排列，固定在左邊 */
 @media (min-width:760px){
- body{padding-left:136px!important}
- .bar .tabs{position:fixed;left:0;top:var(--barh,44px);bottom:0;width:124px;margin:0;padding:8px 6px;box-sizing:border-box;flex-direction:column;gap:3px;background:var(--chrome);border-right:1px solid var(--line);z-index:30;overflow-y:auto}
+ body{padding-left:calc(var(--sbw,170px) + 12px)!important}
+ #sbgrip{display:block}
+ .bar .tabs{position:fixed;left:0;top:var(--barh,44px);bottom:0;width:var(--sbw,170px);margin:0;padding:8px 6px;box-sizing:border-box;flex-direction:column;gap:3px;background:var(--chrome);border-right:1px solid var(--line);z-index:30;overflow-y:auto}
  .bar .tabs .tab{text-align:left;padding:7px 10px;font-size:13px;border-radius:4px;width:100%}
  .bar .tabs .tab.on{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
- .bar .tabs .tg{display:block;font-size:14px;font-weight:700;letter-spacing:.06em;color:var(--ink);background:var(--chrome2);border-left:4px solid var(--copper);border-radius:3px;margin:18px 0 4px;padding:6px 8px}
+ .bar .tabs .tg{display:block;font-size:17px;font-weight:700;letter-spacing:.04em;color:var(--ink);background:var(--chrome2);border-left:4px solid var(--copper);border-radius:3px;margin:18px 0 4px;padding:6px 8px}
  .bar .tabs .tg:first-child{margin-top:2px}
+ #sbgrip{position:fixed;left:calc(var(--sbw,170px) - 3px);top:var(--barh,44px);bottom:0;width:7px;cursor:col-resize;z-index:31;touch-action:none}
+ #sbgrip:hover,#sbgrip.on{background:color-mix(in srgb,var(--accent) 35%,transparent)}
  .bar .tabs .tg+.tab,.bar .tabs .tab+.tab{margin-left:10px;width:calc(100% - 10px);border-left:2px solid var(--line);border-radius:0 4px 4px 0;font-size:13px}
  .bar .tabs .tab.on{border-left-color:var(--accent)}
  .bar .tabs .tab:not(.on):hover{background:color-mix(in srgb,var(--accent) 12%,var(--bg))}
- .bar{overflow:visible;margin-left:-136px;padding-left:12px}
- .bar .title{display:inline-block;width:112px;flex:none}
+ .bar{overflow:visible;margin-left:calc(-1 * (var(--sbw,170px) + 12px));padding-left:12px}
+ .bar .title{display:inline-block;width:calc(var(--sbw,170px) - 12px);flex:none;overflow:hidden;text-overflow:ellipsis}
 }
 
 /* ===== 外觀：深藍頁首＋米色底＋青綠／銅色（比照 PDCA 品質輔助系統） ===== */
@@ -534,6 +538,7 @@ table.sbt{border-collapse:separate;border-spacing:0;font-size:12.5px;font-varian
   <button class="home ic" id="theme" type="button" title="切換白色／深色模式"></button>
 </div>
 
+<div id="sbgrip" title="拖曳調整側欄寬度（連點兩下恢復預設）"></div>
 <main>
 <script>(()=>{const b=document.querySelector('.bar');if(!b)return;const f=()=>document.documentElement.style.setProperty('--barh',b.getBoundingClientRect().bottom+'px');f();addEventListener('resize',f);try{new ResizeObserver(f).observe(b)}catch{}})()</script>
 <section id="cases"><div class="pg dsh">
@@ -2367,6 +2372,13 @@ document.getElementById('today').value=fd(new Date());
 const isDark=()=>{const a=document.documentElement.getAttribute('data-theme'); return a?a==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 function syncThemeBtn(){const dark=isDark();const t=document.getElementById('theme');t.textContent=dark?'☀':'☾';t.title=dark?'切換成白色模式':'切換成深色模式'}
 {const dm=document.getElementById('dragMode'); dm.value=DRAGMODE; dm.onchange=()=>{DRAGMODE=dm.value; try{localStorage.setItem('pm_dragmode',DRAGMODE)}catch{}; document.getElementById('msg').textContent='拖曳模式：'+dm.options[dm.selectedIndex].text}}
+{const g=document.getElementById('sbgrip'), R=document.documentElement, clamp=v=>Math.max(120,Math.min(400,Math.round(v)));
+  const set=v=>R.style.setProperty('--sbw',v+'px'); try{const v=+localStorage.getItem('pm_sbw'); if(v)set(clamp(v))}catch{}
+  g.addEventListener('pointerdown',e=>{g.setPointerCapture(e.pointerId); g.classList.add('on'); e.preventDefault()});
+  g.addEventListener('pointermove',e=>{if(!g.classList.contains('on'))return; set(clamp(e.clientX+3))});
+  const end=e=>{if(!g.classList.contains('on'))return; g.classList.remove('on'); try{localStorage.setItem('pm_sbw',clamp(e.clientX+3))}catch{}};
+  g.addEventListener('pointerup',end); g.addEventListener('pointercancel',end);
+  g.addEventListener('dblclick',()=>{R.style.removeProperty('--sbw'); try{localStorage.removeItem('pm_sbw')}catch{}})}
 document.getElementById('theme').addEventListener('click',()=>{
   const dark=!isDark(); document.documentElement.setAttribute('data-theme',dark?'dark':'light');
   try{localStorage.setItem('pm_theme',dark?'dark':'light')}catch{}
