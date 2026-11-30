@@ -504,7 +504,8 @@ table.sbt{border-collapse:separate;border-spacing:0;font-size:12.5px;font-varian
 .sbt td.lz{box-shadow:inset 0 0 0 2px var(--warn)}.sbt td.na{color:var(--mute);opacity:.5}.sbt td.st{color:var(--mute);background:var(--sum)}
 .sbt .fg{display:inline-block;font-size:10.5px;border-radius:999px;padding:0 6px;margin-left:3px;color:var(--on-accent)}.fg.o{background:var(--bad)}.fg.u{background:var(--accent)}.fg.l{background:var(--warn)}.fg.k{background:var(--mute)}
 .sb-note{font-size:12px;color:var(--mute);margin:4px 0}
-.opi span,.opi small{white-space:nowrap}</style>
+.opi span,.opi small{white-space:nowrap}.caseok{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end;padding:12px 4px 2px}
+</style>
 
 <div class="bar">
   <span class="title">📅 專案管理</span>
@@ -550,7 +551,8 @@ table.sbt{border-collapse:separate;border-spacing:0;font-size:12.5px;font-varian
 <section id="cases"><div class="pg dsh">
   <div class="dh"><h2>專案總覽</h2><div class="dbtn"><button class="act primary" id="btnImpBk" type="button" title="匯入從專案管理匯出的備份 JSON（所有案件＋公司 Excel 範本），同編號的案件會被覆蓋">⬆ 匯入備份（全部案件）…</button><input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain" hidden><button class="act" id="btnExpBk" type="button" title="把所有案件（含組織圖）與公司 Excel 範本存成一個 JSON 備份檔">⬇ 匯出備份（全部案件）</button><button class="act" id="btnNew" type="button">＋ 新增案件</button><button class="act" id="btnImp" type="button" title="讀入鼎新 PLM 匯出的 XML，建立成新案件">＋ 匯入鼎新 PLM（XML）→ 新案件…</button><button class="act" id="btnReload" type="button">↻ 重新整理清單</button><input type="file" id="impFile" accept=".xml,application/xml,text/xml" hidden><button class="act" id="btnImpX" type="button" title="讀入公司制式進度管制表 .xlsx，每個分頁建立成一個案件">＋ 匯入公司 Excel（多分頁）→ 新案件…</button><input type="file" id="impXlsx" accept=".xlsx" hidden></div></div>
   <div class="dcard"><div class="dct">所有案件</div>
-  <table class="lst" id="caseTbl"></table></div>
+  <table class="lst" id="caseTbl"></table>
+  <div id="caseOk" class="caseok"></div></div>
 </div></section>
 <div id="orphbar" hidden></div>
 <section id="tbl" hidden><table class="grid" id="t"></table></section>
@@ -632,7 +634,7 @@ table.sbt{border-collapse:separate;border-spacing:0;font-size:12.5px;font-varian
 
 // ===== 資料：不放在程式裡（repo 是公開的），一律從 本頁資料庫讀取 =====
 const PH='phase';
-let D=[], byK={}, META={}, SEL=null, DIRTY=false, CUR_ID=null;
+let D=[], byK={}, META={}, SEL=null, DIRTY=false, CUR_ID=null, PEND=null;
 const COLLAPSED=new Set();
 const CASES={}; let ENTRIES=[];
 const PM_FOLDER='PM工具', PM_PREFIX='PM資料｜', TPL_PREFIX='PM範本｜';
@@ -2537,13 +2539,20 @@ function renderDash(){return;
    <div class="dcard"><div class="dct">人力負荷（尖峰）</div>${ppl.length?`<div class="dhr">${ppl.slice(0,7).map(p=>{const L=pk(p); return `<div class="dhrow"><span class="dhn">${esc(p)}</span><div class="dhb"><i style="width:${Math.min(100,L/1.5*100).toFixed(1)}%;background:${hrColor(L)}"></i><u style="left:${(1/1.5*100).toFixed(1)}%"></u><u style="left:${(HR.high/100/1.5*100).toFixed(1)}%"></u></div><b>${Math.round(L*100)}%</b></div>`}).join('')}</div><div class="dmo">格線：100%、${HR.high}%；詳見「甘特圖」下方的人力熱度</div>`:'<div class="dem">沒有可計算的人力</div>'}</div>
   </div>`;
 }
+function renderCaseOk(){
+  const o=document.getElementById('caseOk'); if(!o)return;
+  if(PEND&&!ENTRIES.some(x=>String(x.id)===PEND))PEND=null;
+  const id=PEND||CUR_ID, en=ENTRIES.find(x=>String(x.id)===id);
+  if(!en){o.innerHTML='';return}
+  const nm=en.title.slice(PM_PREFIX.length), sw=!!PEND&&PEND!==CUR_ID;
+  o.innerHTML=`<span class="note">${sw?'已選擇':'目前案件'}：<b>${esc(nm)}</b>${sw?'（尚未開啟，按「確定」才會載入）':''}</span><button type="button" class="act primary" id="btnCaseOk">確定，${sw?'開啟並':''}進入時程（甘特圖）</button>`}
 function renderCases(){
-  const t=document.getElementById('caseTbl');
+  const t=document.getElementById('caseTbl'); renderCaseOk();
   if(!ENTRIES.length){t.innerHTML='<tr><td class="note">（尚無案件，請按「＋ 新增案件」）</td></tr>';renderDash();return}
   t.innerHTML=`<thead><tr><th title="同一時間只能開啟一個案件，「③ 任務」「④ 下載」都針對它">開啟檔案</th><th title="可多選；開啟中的案件一定在比較裡">加入比較</th><th>案件</th><th>代號</th><th title="新案（全新／新世代產品）、舊品改善（重大／輕微變更）；直接在表內選，會立刻存回資料庫">檔案屬性</th><th>任務數</th><th>開始</th><th>完成</th><th>歷時</th><th>行事曆</th><th>更新</th><th>刪除</th></tr></thead><tbody>`+ENTRIES.map(e=>{
     const id=String(e.id), ld=LOADED.has(id), cur=id===CUR_ID, ci=ld?caseInfo(id):null, m=ci?ci.meta:{};
     const mon=ci&&ci.s?((ci.f-ci.s)/864e5/30.4375).toFixed(1)+' 月':'—';
-    return `<tr class="${cur?'cur':''}"><td><input type="radio" name="curc" data-cur="${id}" ${cur?'checked':''}></td>
+    return `<tr class="${cur?'cur':''}"><td><input type="radio" name="curc" data-cur="${id}" ${id===(PEND||CUR_ID)?'checked':''}></td>
       <td><input type="checkbox" data-ld="${id}" ${ld?'checked':''} ${cur?'disabled title="開啟中的案件一定在比較裡"':''}></td>
       <td class="nm">${esc(e.title.slice(PM_PREFIX.length))}</td>
       <td>${ci?`<span class="chip ${tagOf(m)==='半'?'pb':'pa'}" data-code="${id}" style="cursor:pointer" title="點一下自訂代號（顯示在甘特圖的條塊裡）；清空＝自動">${esc(tagOf(m))}</span>`:'—'}</td>
@@ -2573,9 +2582,16 @@ document.getElementById('caseTbl').addEventListener('change',async e=>{
   try{
     if(ks){st.textContent='儲存中…'; await setKind(ks.dataset.kind,ks.value); renderCases(); return}
     if(ld){const id=ld.dataset.ld; if(ld.checked){st.textContent='載入中…';await fetchCase(id);LOADED.add(id)} else LOADED.delete(id); saveLoaded(); st.textContent=''; renderCases()}
-    if(cu){const id=cu.dataset.cur; if(id===CUR_ID)return;
-      if(DIRTY&&!await DLG.confirm('目前案件尚未存檔，切換會放棄修改。確定？')){renderCases();return}
-      await loadEntry(id); renderCases()}
+    if(cu){PEND=cu.dataset.cur===CUR_ID?null:cu.dataset.cur; renderCaseOk()}
+  }catch(err){st.textContent='載入失敗：'+err.message; renderCases()}
+});
+document.getElementById('caseOk').addEventListener('click',async e=>{
+  if(!e.target.closest('#btnCaseOk'))return; const st=document.getElementById('msg');
+  try{
+    if(PEND&&PEND!==CUR_ID){
+      if(DIRTY&&!await DLG.confirm('目前案件尚未存檔，切換會放棄修改。確定？'))return;
+      st.textContent='載入中…'; const id=PEND; await loadEntry(id); PEND=null; st.textContent=''; renderCases(); render()}
+    showTab('multi')
   }catch(err){st.textContent='載入失敗：'+err.message; renderCases()}
 });
 document.getElementById('btnReload').onclick=async()=>{ if(DIRTY&&!await DLG.confirm('目前案件尚未存檔，重新整理會放棄修改。確定？'))return; for(const k of Object.keys(CASES))delete CASES[k]; await loadProjects(true)};
