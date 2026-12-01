@@ -508,6 +508,19 @@ table.sbt{border-collapse:separate;border-spacing:0;font-size:12.5px;font-varian
 .bigv .bgh .bgax{height:62px}.bigv .bgh .bgax span{top:44px;font-size:14px;font-weight:600;color:var(--ink)}.bigv .bgh .bgax span.yy{top:28px;transform:none;font-size:15px;font-weight:800;color:var(--accent,#4F7F7A);padding-left:2px}.bigv .bgmk{position:absolute;font-size:11px;font-weight:600;color:#c0392b;white-space:nowrap;cursor:context-menu;z-index:3;background:rgba(255,255,255,.75);padding:0 2px}.bigv .bgmkl{position:absolute;top:0;bottom:0;border-left:2px dashed #c0392b;opacity:.55;pointer-events:none}
 </style>
 
+<div id="gate" role="dialog" aria-modal="true" aria-label="密碼"><form id="gateF"><h1>📅 專案管理</h1><p>請輸入密碼</p><input id="gatePw" type="password" autocomplete="current-password" autofocus aria-label="密碼"><button type="submit">進入</button><div id="gateMsg" role="alert"></div></form></div>
+<style>#gate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg,#fff);color:var(--ink,#111)}#gate[hidden]{display:none}#gate form{width:min(320px,86vw);text-align:center;display:flex;flex-direction:column;gap:12px}#gate h1{font-size:22px;margin:0}#gate p{margin:0;color:var(--mute,#666)}#gate input{font-size:16px;padding:10px 12px;border:1px solid var(--line,#999);border-radius:6px;background:var(--bg,#fff);color:var(--ink,#111);text-align:center}#gate button{font-size:16px;padding:10px;border:0;border-radius:6px;background:#4F7F7A;color:#fff;cursor:pointer}#gateMsg{min-height:1.2em;color:#c0392b;font-size:14px}</style>
+<script>
+// 簡易密碼閘（只擋畫面與初次載入；不是真正的資料加密）。這裡只放密碼的 SHA-256，不放明碼。
+window.GATE=(()=>{const HASH="539303526e661606861729a003720af8cd84fe82694e7424d6fc8f1dd84fe843"; let res; const ok=new Promise(r=>res=r), el=document.getElementById('gate');
+  const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const open=()=>{el.hidden=true; try{sessionStorage.setItem('pm_gate',HASH)}catch{} res()};
+  let pre=false; try{pre=sessionStorage.getItem('pm_gate')===HASH}catch{}
+  if(pre)open(); else setTimeout(()=>{try{document.getElementById('gatePw').focus()}catch{}},50);
+  document.getElementById('gateF').addEventListener('submit',async e=>{e.preventDefault(); const m=document.getElementById('gateMsg'), v=document.getElementById('gatePw');
+    try{ if(await sha(v.value.trim())===HASH)open(); else{m.textContent='密碼不正確'; v.value=''; v.focus()} }catch{m.textContent='此瀏覽器無法驗證密碼（需 HTTPS）'}});
+  return {ok}})();
+</script>
 <div class="bar">
   <span class="title">📅 專案管理</span>
   <button id="curCase" hidden type="button"></button><input type="date" id="today" hidden>
@@ -3693,7 +3706,7 @@ document.getElementById('bkFile').addEventListener('change',async e=>{
     st.textContent=`已匯入 ${j.cases.length} 個案件`; for(const k of Object.keys(CASES))delete CASES[k]; await loadProjects(true);
   }catch(err){st.textContent='匯入失敗：'+err.message; DLG.alert('匯入失敗：\n'+err.message)}
 });
-PMREADY.then(()=>loadProjects());
+Promise.all([PMREADY,window.GATE.ok]).then(()=>loadProjects());
 
 
 // ===== 負責人必須是組織圖上的人 =====
