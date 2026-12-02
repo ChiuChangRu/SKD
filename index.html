@@ -2676,48 +2676,90 @@ function pptCostSlides(p,kind,title,pn){
     s.addTable(rows,{x:.63,y:1.95,w:8.58,colW:[.95,.97,5.33,1.33],rowH:.46,margin:[.03,.06,.03,.06]});
   }
 }
-// 時程總覽（一頁）：目前案件＋「加入比較」的案件，共用同一條時間軸；每案一區，大項排成橫條（重疊的自動分列），完成日標紅字，
-// 我定義的里程碑標紅◆，日期註記在最上方用紅框＋箭頭貫穿全部案件
-async function pptOverviewSlide(p,pn){
+// ===== 時程總覽（獨立一份寬版 PPT，13.33×7.5 吋）：照 2026-12 掃描的手繪版面還原 =====
+// 目前案件＋「加入比較」案件各一列，共用時間軸；依案件範本的固定任務代號取區塊：
+// 情蒐、專利(1-3)、製圖(6-11)、模具發包+開模(12、13-*)、針具採購(14-1)、三批(27)、滅菌(29)、3年老化(35)、1年老化(34，標在下方)、QMS／取證(36→39)
+async function ovBuild(){
+  await pptxLoad();
   const cases=[{id:CUR_ID,json:{meta:META,tasks:D}}];
   for(const id of [...LOADED].filter(i=>i!==CUR_ID&&ENTRIES.some(e=>String(e.id)===i))){ try{cases.push({id,json:await fetchCase(id)})}catch{} }
-  const lanes=cases.map(c=>{ const cr=caseRows(c.id,c.json,'pv'), d=bigData(cr); if(!d.ph.length)return null; const m=c.json.meta||{};
-    const first=m.default_start?pd0(m.default_start):new Date(Math.min(...d.ph.map(o=>o.a))), last=new Date(Math.max(...d.ph.map(o=>o.b)));
-    const cert=d.ph.find(o=>/認證|取證|領證/.test(o.names[0]));
-    return {name:m.name||cr.name||'案件',d,first,last,end:cert?new Date(cert.b):last,hasCert:!!cert,marks:m.marks||[],ms:d.ms.filter(x=>x.u)} }).filter(Boolean).sort((a,b)=>a.first-b.first);
-  const s=pptChrome(p,'時程總覽',pn());
-  if(!lanes.length){s.addText('尚無可呈現的時程資料',{x:.63,y:2,w:8,h:.5,fontSize:14,fontFace:PPT_FONT});return}
-  const mS=d=>new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)), ax0=mS(new Date(Math.min(...lanes.map(l=>+l.first)))), mx=new Date(Math.max(...lanes.map(l=>+l.last)));
-  const ax1=new Date(Date.UTC(mx.getUTCFullYear(),mx.getUTCMonth()+2,1)), X0=2.1, W=9.55-X0, px=v=>X0+Math.max(0,Math.min(1,(v-ax0)/(ax1-ax0)))*W;
-  const md=d=>`${d.getUTCMonth()+1}/${d.getUTCDate()}`, ymd=d=>`${d.getUTCFullYear()}/${d.getUTCMonth()+1}`, dd=(a,b)=>Math.round((b-a)/864e5);
-  const COL=['1F2933','4D4DA6','C0392B','2E7D32'], RED='C0392B', TY=2.0;
-  // 日期註記（所有案件合併、去重）
-  const mk=[]; lanes.forEach(l=>l.marks.forEach(m=>{const d=pd0(m.d); if(+d>=+ax0&&+d<+ax1&&!mk.some(x=>+x.d===+d&&x.t===(m.label||'註記')))mk.push({d,t:m.label||'註記'})})); mk.sort((a,b)=>a.d-b.d);
-  // 時間軸
-  s.addShape(p.ShapeType.line,{x:.55,y:TY+.02,w:9.0,h:0,line:{color:'111111',width:1.5}});
+  const DAY=864e5, inc=d=>new Date(+d+DAY);
+  const lanes=cases.map(c=>{ const cr=caseRows(c.id,c.json,'ov'), by={}; cr.rows.forEach(r=>{by[r.k]=r}); const m=c.json.meta||{};
+    const leaf=cr.rows.filter(r=>!r.sum&&r.s&&r.f); if(!leaf.length)return null;
+    const span=ks=>{const rs=ks.map(k=>by[k]).filter(r=>r&&r.s&&r.f); return rs.length?{s:new Date(Math.min(...rs.map(r=>+r.s))),f:new Date(Math.max(...rs.map(r=>+r.f)))}:null};
+    const molds=Object.keys(by).filter(k=>/^13-/.test(k)&&by[k].s);
+    const en=ENTRIES.find(e=>String(e.id)===String(c.id)), nm=String((en&&en.title.startsWith(PM_PREFIX)?en.title.slice(PM_PREFIX.length):'')||m.name||cr.name||'案件'), fam=/半自動/.test(nm)?'半自動':/全自動/.test(nm)?'全自動':nm.replace(/\s*\(.*$/,'').slice(0,8);
+    const ver=(nm.match(/(?:^|[\s)）])([vV]\d+(?:\.\d+)*|[A-Za-z]版|[^\s()（）]{1,2}版)/)||[])[1]||'';
+    const first=m.default_start?pd0(m.default_start):new Date(Math.min(...leaf.map(r=>+r.s)));
+    const cert=by['39'], qs=by['36']||cert, certSp=cert&&cert.f?{s:qs.s,f:cert.f}:null;
+    return {nm,fam,ver,first,end:certSp?certSp.f:new Date(Math.max(...leaf.map(r=>+r.f))),hasCert:!!certSp,
+      plan:span(['1','2','3']),design:span(['6','7','8','9','10','11']),mold:span(['12',...molds]),nMold:molds.length,
+      needle:span(['14-1']),batch:span(['27']),ster:span(['29']),a3:span(['35']),a1:span(['34']),cert:certSp,noQms:!!(cert&&/查驗登記|免/.test(cert.name||'')),
+      marks:(m.marks||[]).map(x=>({d:pd0(x.d),t:x.label||'註記'})).concat(leaf.filter(r=>r.ms).map(r=>({d:r.f,t:String(r.name||'').replace(/\n/g,'')}))) } }).filter(Boolean).sort((a,b)=>a.first-b.first||(a.fam<b.fam?-1:1));
+  const p=new PptxGenJS(); p.layout='LAYOUT_WIDE'; p.title='時程總覽'; const s=p.addSlide(); s.background={color:'FFFFFF'};
+  const F='Microsoft JhengHei', NUM='Arial', RED='C0392B';
+  s.addText('時程總覽：',{x:.45,y:.45,w:5,h:.6,fontSize:30,bold:true,fontFace:F,color:'111111',margin:0,valign:'middle'});
+  if(!lanes.length){s.addText('尚無可呈現的時程資料',{x:.6,y:2.2,w:8,h:.5,fontSize:16,fontFace:F});return await p.write({outputType:'blob'})}
+  const mS=d=>new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)), now=new Date(), prevM=new Date(Date.UTC(now.getFullYear(),now.getMonth()-1,1));
+  const ax0=new Date(Math.max(+prevM,+mS(new Date(Math.min(...lanes.map(l=>+l.first)))))), mx=new Date(Math.max(...lanes.map(l=>+l.end)));
+  const ax1=new Date(Date.UTC(mx.getUTCFullYear(),mx.getUTCMonth()+2,1)), X0=2.75, W=12.95-X0, px=v=>X0+Math.max(0,Math.min(1,(v-ax0)/(ax1-ax0)))*W;
+  const md=d=>`${d.getUTCMonth()+1}/${d.getUTCDate()}${d.getUTCFullYear()>=2028?'*':''}`, ym=d=>`${d.getUTCFullYear()}/${d.getUTCMonth()+1}`, mo=(a,b)=>Math.max(1,Math.round((b-a)/DAY/30.4));
+  // 時間軸：年份、季月、1 月灰色直線
+  const AY=1.55, AL=2.28, BOT=7.2;
+  s.addShape(p.ShapeType.line,{x:.45,y:AL,w:12.5,h:0,line:{color:'333333',width:1.25}});
   for(let d=new Date(ax0);d<ax1;d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1))){ const m=d.getUTCMonth()+1, x=px(+d);
-    if(m%3===1||+d===+ax0){ if(x<X0+W-.3)s.addText(m+'月',{x:x-.02,y:TY-.26,w:.55,h:.22,fontSize:9,fontFace:'Arial',color:'444444',margin:0,valign:'middle'}) }
-    if(m===1||+d===+ax0){ const near=m!==1&&px(+new Date(Date.UTC(d.getUTCFullYear()+1,0,1)))-x<.7;   // 起點月離下一個 1 月太近：年份往左靠，避免和下一年疊在一起
-      s.addText(String(d.getUTCFullYear()),near?{x:px(+new Date(Date.UTC(d.getUTCFullYear()+1,0,1)))-.65,y:TY-.5,w:.6,h:.24,align:'right',fontSize:13,bold:true,fontFace:'Arial',color:'111111',margin:0,valign:'middle'}:{x:x-.02,y:TY-.5,w:.8,h:.24,fontSize:13,bold:true,fontFace:'Arial',color:'111111',margin:0,valign:'middle'}) } }
-  // 各案區塊：大項依時間自動分列（不重疊才放同一列）
-  const avail=6.75-TY-.1; lanes.forEach(l=>{ const rows=[]; l.pos=l.d.ph.map(o=>{const x=px(o.a), w=Math.max(.06,px(o.b)-x); let r=rows.findIndex(e=>e<=x-.03); if(r<0){r=rows.length; rows.push(0)} rows[r]=x+w; return {o,x,w,r}}); l.nr=rows.length});
-  const unit=Math.min(.62,(avail-lanes.length*.5)/Math.max(1,lanes.reduce((a,l)=>a+l.nr,0))), RH=Math.min(.34,unit*.62); let y=TY+.14;
-  lanes.forEach((l,li)=>{ const c=COL[li%COL.length], hh=.2+l.nr*unit+.18, ytop=y;
-    s.addShape(p.ShapeType.line,{x:.55,y:y+hh,w:9.0,h:0,line:{color:'999999',width:.75}});
-    const fnm=pptFit(l.name,1.45,15,9,2); s.addText(fnm.t,{x:.55,y:y+.08,w:1.45,h:.55,fontSize:fnm.pt,bold:true,fontFace:PPT_FONT,color:'111111',margin:0,valign:'top'});
-    s.addText(`發案 ${ymd(l.first)}\n${l.hasCert?'領證':'完成'} ${ymd(l.end)}\n${dd(l.first,l.end)} 天`,{x:.55,y:y+.7,w:1.5,h:.55,fontSize:9.5,bold:true,fontFace:PPT_FONT,color:RED,margin:0,valign:'top'});
-    l.pos.forEach(q=>{ const by=y+.2+q.r*unit+(unit-RH)*.6; s.addShape(p.ShapeType.rect,{x:q.x,y:by,w:q.w,h:RH,fill:{color:c},line:{color:'FFFFFF',width:.5}});
-      if(q.w>.5){const f=pptFit(q.o.names[0],q.w-.06,10,6.5,1); s.addText(f.t,{x:q.x,y:by,w:q.w,h:RH,fontSize:f.pt,bold:true,fontFace:PPT_FONT,color:'FFFFFF',align:'center',valign:'middle',margin:0})}
-      const x2=Math.min(q.x+q.w-.25,X0+W-.5); s.addText(md(new Date(q.o.b-864e5)),{x:x2,y:by-.15,w:.5,h:.15,fontSize:8,bold:true,fontFace:'Arial',color:RED,align:'center',margin:0,valign:'middle'}); });
-    l.ms.forEach(m=>{ const x=px(+m.d); if(x<X0||x>X0+W)return; s.addShape(p.ShapeType.diamond,{x:x-.07,y:ytop+.05,w:.14,h:.14,fill:{color:RED},line:{color:'FFFFFF',width:.5}});
-      const f=pptFit(`${String(m.n||'').replace(/^\s+/,'')} ${md(new Date(+m.d))}`,1.7,8,6.5,1); s.addText(f.t,{x:Math.min(x+.09,X0+W-1.7),y:ytop+.02,w:1.7,h:.2,fontSize:f.pt,bold:true,fontFace:PPT_FONT,color:RED,margin:0,valign:'middle'}) });
+    if(m%3===1||+d===+ax0){ if(!(+d===+ax0&&m%3!==1&&px(+new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+(3-(m-1)%3),1)))-x<.45)) s.addText(m+'月',{x:x-.05,y:AY+.36,w:.7,h:.3,fontSize:12,fontFace:F,color:'444444',margin:0,valign:'middle'}) }
+    const jan=new Date(Date.UTC(d.getUTCFullYear()+1,0,1));
+    if(m===1)s.addText(String(d.getUTCFullYear()),{x:x+.6,y:AY,w:1,h:.34,fontSize:16,bold:true,fontFace:NUM,color:'111111',margin:0,valign:'middle'});
+    else if(+d===+ax0&&px(+jan)-x>1.1)s.addText(String(d.getUTCFullYear()),{x:x+.1,y:AY,w:1,h:.34,fontSize:16,bold:true,fontFace:NUM,color:'111111',margin:0,valign:'middle'});
+    else if(+d===+ax0)s.addText(String(d.getUTCFullYear()),{x:.9,y:AY,w:1.6,h:.34,fontSize:16,bold:true,fontFace:NUM,color:'111111',margin:0,valign:'middle',align:'center'});
+    if(m===1&&+d>+ax0)s.addShape(p.ShapeType.line,{x,y:AL-.3,w:0,h:BOT-AL+.3,line:{color:'BBBBBB',width:.75}}); }
+  // 各案的區塊與分列（不重疊才放同一列）
+  const MAINC={'半自動':'1F1F1F','全自動':'1F5FA8'}, CYC=['1F1F1F','1F5FA8','2E7D32','6A3D9A'];
+  lanes.forEach((l,i)=>{ const c=MAINC[l.fam]||CYC[i%CYC.length], dark=c==='1F1F1F', acc=RED;
+    const B=[]; const add=(sp,lab,fill,txt,line,past)=>{ if(!sp||+inc(sp.f)<=+ax0||(past&&+sp.s<+ax0))return;   // 規劃／製圖／模具若在軸起點前就開始（已進行中），不畫，讓畫面聚焦在後段
+      const a=Math.max(+sp.s,+ax0); B.push({a,b:+inc(sp.f),sp,lab,fill,txt:txt||'FFFFFF',line,clip:+sp.s<+ax0}) };
+    add(l.plan,'情蒐、專利',c,0,0,1); add(l.design,'製圖'+(l.design?` ${(mo(l.design.s,inc(l.design.f))).toFixed(0)}M`:''),c,0,0,1);
+    add(l.mold,l.mold?`模具發包+開模 ${md(l.mold.s)}～${md(l.mold.f)}（${l.nMold} 件零件）`:'',c,0,0,1);
+    add(l.needle,'針具採購',dark?c:acc); add(l.batch,'三批',dark?acc:c); add(l.ster,'滅菌',c);
+    add(l.a3,'3年老化',dark?'FFFFFF':'C9D6EC','111111',dark?acc:'C9D6EC');
+    if(l.cert)add(l.cert,l.noQms?`取證：${mo(l.cert.s,inc(l.cert.f))}M`:`QMS＋取證 ${mo(l.cert.s,inc(l.cert.f))}個月`,dark?'D9D9D9':c,dark?'111111':'FFFFFF');
+    B.sort((x,y)=>x.a-y.a); const rows=[]; B.forEach(o=>{ const x=px(o.a); let r=rows.findIndex(e=>e<=x-.01); if(r<0){r=rows.length;rows.push(0)} rows[r]=px(o.b); o.r=r });
+    l.B=B; l.nr=Math.max(1,rows.length); l.c=c });
+  const TOP=AL+.08, avail=BOT-TOP, fixed=lanes.length*.78, RHr=Math.min(.5,Math.max(.3,(avail-fixed)/lanes.reduce((a,l)=>a+l.nr,0))), RH=RHr*.82;
+  let y=TOP; lanes.forEach((l,i)=>{ const hh=.42+l.nr*RHr+.36, y0=y, by0=y+.42;
+    // 左側標籤：群組名（同群組只標第一次）、版本（紅）、發案→領證天數（紅）
+    const firstOfFam=i===0||lanes[i-1].fam!==l.fam;
+    if(firstOfFam){ if(i>0)s.addShape(p.ShapeType.line,{x:.45,y:y0-.04,w:12.5,h:0,line:{color:'333333',width:1}});
+      s.addText(l.fam,{x:.45,y:y0+.12,w:1.5,h:.5,fontSize:24,bold:true,fontFace:F,color:'111111',margin:0,valign:'middle'}) }
+    else s.addShape(p.ShapeType.line,{x:1.7,y:y0-.04,w:11.25,h:0,line:{color:'777777',width:.75}});
+    if(l.ver)s.addText(l.ver,{x:1.85,y:y0+.18,w:.85,h:.3,fontSize:11,bold:true,fontFace:F,color:RED,margin:0,align:'center',valign:'middle'});
+    s.addText(`發案(${ym(l.first)})→\n${l.hasCert?'領證':'完成'}(${ym(l.end)})\n${Math.round((l.end-l.first)/DAY)} 天`,{x:.55,y:y0+.66,w:1.6,h:.62,fontSize:10,bold:true,fontFace:F,color:RED,margin:0,align:'center',valign:'top'});
+    // 區塊
+    l.B.forEach(o=>{ const x=px(o.a), w=Math.max(.08,px(o.b)-x), yy=by0+o.r*RHr;
+      s.addShape(p.ShapeType.rect,{x,y:yy,w,h:RH,fill:{color:o.fill},line:{color:o.line||o.fill,width:o.line?1.25:.5}});
+      if(w>.3&&!(o.clip&&w<.6)){const f=pptFit(o.lab,w-.06,12,7,1); s.addText(f.t,{x:x+.03,y:yy,w:w-.06,h:RH,fontSize:f.pt,bold:true,fontFace:F,color:o.txt,margin:0,valign:'middle',align:o.lab.length>8?'left':'center'})} });
+    // 紅色日期箭頭（太近的略過）
+    const cand=[]; const pk=(d)=>{ if(d&&+d>=+ax0&&+d<+ax1)cand.push(d) };
+    if(+l.first>=+ax0)pk(l.first); if(l.mold)pk(l.mold.s); if(l.needle)pk(l.needle.f); if(l.batch){pk(l.batch.s);pk(l.batch.f)} if(l.ster)pk(l.ster.f); if(l.a3)pk(l.a3.f); if(l.cert){pk(l.cert.s);pk(l.cert.f)}
+    cand.sort((a,b)=>a-b); let lastX=-9; const mkX=l.marks.map(m=>px(+m.d));
+    cand.forEach(d=>{ const x=px(+inc(d)>+ax1?+d:+d); if(x-lastX<.55||mkX.some(v=>Math.abs(v-x)<.5))return; lastX=x;
+      s.addText(md(d),{x:x-.45,y:y0+.02,w:.9,h:.22,fontSize:11,bold:true,fontFace:NUM,color:RED,align:'center',margin:0,valign:'middle'});
+      s.addShape(p.ShapeType.line,{x,y:y0+.24,w:0,h:.15,line:{color:RED,width:1.75,endArrowType:'triangle'}}) });
+    // 我定義的里程碑／日期註記：紅◆＋文字＋箭頭
+    l.marks.forEach(m=>{ const x=px(+m.d); if(+m.d<+ax0||+m.d>=+ax1)return;
+      const f=pptFit(`${m.t} ${md(m.d)}`,2.2,11,8,1); s.addText(f.t,{x:x-1.1,y:y0+.02,w:2.2,h:.22,fontSize:f.pt,bold:true,fontFace:F,color:RED,align:'center',margin:0,valign:'middle'});
+      s.addShape(p.ShapeType.line,{x,y:y0+.24,w:0,h:.15,line:{color:RED,width:1.75,endArrowType:'triangle'}});
+      s.addShape(p.ShapeType.diamond,{x:x-.09,y:by0+RH*.5-.09,w:.18,h:.18,fill:{color:RED},line:{color:'FFFFFF',width:.75}}) });
+    // 1年老化：標在下方，向上箭頭
+    if(l.a1&&+l.a1.f>=+ax0&&+l.a1.f<+ax1){ const x=px(+inc(l.a1.f)), yb=by0+l.nr*RHr;
+      s.addShape(p.ShapeType.line,{x,y:yb+.02,w:0,h:.14,line:{color:RED,width:1.75,beginArrowType:'triangle'}});
+      s.addText(`1年老化 ${md(l.a1.f)}`,{x:x-1,y:yb+.15,w:2,h:.2,fontSize:10.5,bold:true,fontFace:F,color:RED,align:'center',margin:0,valign:'middle'}) }
+    if(l.noQms&&l.cert){ const x=px(+l.cert.s), x2=px(+inc(l.cert.f)); s.addText('（免QMS）',{x,y:by0+l.nr*RHr+.02,w:Math.max(1.2,x2-x),h:.28,fontSize:12,fontFace:F,color:'333333',align:'center',margin:0,valign:'middle'}) }
     y+=hh });
-  // 日期註記：頂端紅框＋貫穿全部案件的紅色虛線
-  let mkEnd=0; mk.forEach((m,i)=>{ const x=px(+m.d), bw=Math.min(2.0,pptW(m.t,10)+.3), bx=Math.max(.55,mkEnd+.06,Math.min(x-bw/2,9.55-bw)), by=1.18; mkEnd=bx+bw;
-    s.addShape(p.ShapeType.line,{x,y:TY-.02,w:0,h:y-TY,line:{color:RED,width:1.25,dashType:'dash'}});
-    s.addText(m.t,{x:bx,y:by,w:bw,h:.3,fontSize:10,bold:true,fontFace:PPT_FONT,color:'FFFFFF',fill:{color:RED},align:'center',valign:'middle',margin:0,fit:'shrink'});
-    s.addShape(p.ShapeType.line,{x,y:by+.3,w:0,h:TY-.55-by-.3+.0,line:{color:RED,width:1.25},endArrowType:'triangle'}); });
-  s.addText('橫條＝各大項（紅字＝完成日 月/日）；◆＝我定義的關鍵里程碑；紅色虛線＝日期註記',{x:.55,y:7.0,w:8.9,h:.22,fontSize:8.5,fontFace:PPT_FONT,color:'555555',margin:0});
+  s.addShape(p.ShapeType.line,{x:.45,y:Math.min(y,BOT)+.02,w:12.5,h:0,line:{color:'333333',width:1}});
+  s.addText('紅字＝里程碑日期（月/日）；* ＝2028 年日期為推算；◆＝我定義的里程碑／日期註記',{x:.45,y:BOT+.06,w:10,h:.22,fontSize:9,fontFace:F,color:'666666',margin:0});
+  return await p.write({outputType:'blob'});
 }
 // 重點里程碑清單：任務里程碑（右鍵設的＋關鍵節點）＋日期註記（右鍵加的註解），依日期排序並編號
 function pptMsList(d){
@@ -2883,8 +2925,7 @@ function pptxLoad(){ if(window.PptxGenJS)return Promise.resolve(); if(PPTX_P)ret
 async function pptBuild(sel){
   await pptxLoad();
   const p=new PptxGenJS(); p.layout='LAYOUT_4x3'; p.title=(META.name||'專案管理')+' 簡報'; let n=0; const pn=()=>++n, nm=META.name||'';
-  if(sel.ov)await pptOverviewSlide(p,pn);
-  if(sel.mode==='brief'){   // 濃縮報告版：第 1 頁大項圖＋里程碑、第 2 頁預算綜整（依類別）、第 3 頁組織圖（人力），其餘當附件放後面
+    if(sel.mode==='brief'){   // 濃縮報告版：第 1 頁大項圖＋里程碑、第 2 頁預算綜整（依類別）、第 3 頁組織圖（人力），其餘當附件放後面
     pptBigSlide(p,pn); pptBudgetSumSlide(p,pn); await pptOrgSlide(p,pn);
     let ak=0; const AX=()=>'附錄'+'一二三四五六七八九十'[ak++];
     if(sel.cost){pptCostSlides(p,'資本支出',`${nm}－${AX()}　資本支出預算明細`,pn); pptCostSlides(p,'費用',`${nm}－${AX()}　費用預算明細`,pn)}
@@ -2897,7 +2938,7 @@ async function pptBuild(sel){
   return await p.write({outputType:'blob'});
 }
 
-const DLSEL_ITEMS=[['xlsx','時程表（公司制式 Excel）','進度管制表＋大項排程＋費用分頁'],['big','大項排程圖（PPT）','每個大項一條橫條＋里程碑◆'],['cost','預算表（PPT）','資本支出（模具／設備／治具）與費用（測試等），單位千元'],['org','組織圖（PPT）','單位與人員（本案參與者）'],['ov','時程總覽（PPT，一頁）','目前案件＋「加入比較」案件共用一條時間軸，每案一區']];
+const DLSEL_ITEMS=[['xlsx','時程表（公司制式 Excel）','進度管制表＋大項排程＋費用分頁'],['big','大項排程圖（PPT）','每個大項一條橫條＋里程碑◆'],['cost','預算表（PPT）','資本支出（模具／設備／治具）與費用（測試等），單位千元'],['org','組織圖（PPT）','單位與人員（本案參與者）'],['ov','時程總覽（寬版 PPT，獨立一份）','目前案件＋「加入比較」案件共用時間軸；針具、三批、滅菌、老化、取證等區塊與紅色日期箭頭']];
 let DLSEL={xlsx:true,big:false,cost:false,org:false,ov:true,mode:'full'}; try{const v=JSON.parse(localStorage.getItem('pm_dlsel')||'null'); if(v&&typeof v==='object')DLSEL={...DLSEL,...v}}catch{}
 function renderDl(){
   const b=document.getElementById('dlBody'); const nm=esc(META.name||'（尚未載入案件）');
@@ -2922,7 +2963,8 @@ async function doSel(){
   const m=document.getElementById('dlSelMsg'); const set=k=>{m.textContent=k}; if(!DLSEL.xlsx&&!DLSEL.big&&!DLSEL.cost&&!DLSEL.org&&!DLSEL.ov&&DLSEL.mode!=='brief'){set('請先勾選要下載的文件');return}
   try{
     if(DLSEL.xlsx){set('產生 Excel…'); await doXlsx()}
-    if(DLSEL.big||DLSEL.cost||DLSEL.org||DLSEL.ov||DLSEL.mode==='brief'){set('產生簡報…'); const blob=await pptBuild(DLSEL); await download(blob,`${META.name||'專案管理'}_簡報_${fd(new Date())}.pptx`)}
+    if(DLSEL.big||DLSEL.cost||DLSEL.org||DLSEL.mode==='brief'){set('產生簡報…'); const blob=await pptBuild(DLSEL); await download(blob,`${META.name||'專案管理'}_簡報_${fd(new Date())}.pptx`)}
+    if(DLSEL.ov){set('產生時程總覽…'); const ob=await ovBuild(); await download(ob,`時程總覽_${META.name||'專案管理'}_${fd(new Date())}.pptx`)}
     set('完成');
   }catch(err){set('失敗：'+err.message); DLG.alert('下載失敗：\n'+err.message)}
 }
