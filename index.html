@@ -2030,16 +2030,17 @@ async function doXlsx(){
        .replace(/<col min="3" max="3" width="[\d.]+"/,'<col min="3" max="3" width="40"').replace(/<col min="4" max="5" width="[\d.]+"/,'<col min="4" max="5" width="14"')
        .replace(/<col min="11" max="11" width="[\d.]+"/,'<col min="11" max="11" width="62"')      // 進度說明欄加寬（字體加大後仍放得下）
        .replace(/<col min="12" max="19" width="[\d.]+"/,'<col min="12" max="19" width="6.5"');}   // 圖表區欄寬縮小，讓整張表縮放後字體更大
-    // 列印：A3、直式、縮放成一頁（寬、高各 1 頁）
+    // 列印：A3、直式；縮放只看高度（高 1 頁，寬度不限、可跨多頁），字才不會因圖表區太寬而被縮得很小
     // 標題、負責人、欄名列加高，字體放大後不被截掉
     sheet=sheet.replace(/<row r="([1-4])"([^>]*?)>/g,(m,r,at)=>{const H={1:44,2:56,3:40,4:64}[r]; at=/ ht="/.test(at)?at.replace(/ ht="[\d.]+"/,` ht="${H}"`):at+` ht="${H}"`; if(!/customHeight/.test(at))at+=' customHeight="1"'; return `<row r="${r}"${at}>`});
     // Wpt＝範本整張表的寬度（pt），由 LibreOffice 實測校正；欄寬固定，只有列高會變
     // 上下留白：資料列高度依比例拉高，讓縮成一頁後剛好填滿 A3 直式（寬度估算＋頁面可印範圍）
-    {const Wpt=3150, PW=841.89-2*0.5118*72, PH=1190.55-2*0.3543*72;
+    if(false){const Wpt=3150, PW=841.89-2*0.5118*72, PH=1190.55-2*0.3543*72;   // 舊做法（寬高各 1 頁時把列高拉高填滿頁面）；改成只限高度後不需要
      let hFix=0,hData=0; for(const m of sheet.matchAll(/<row r="(\d+)"[^>]*>/g)){const rn=+m[1], hm=m[0].match(/ ht="([\d.]+)"/), h=hm?+hm[1]:15; if(rn>=5&&rn<=lastData)hData+=h; else hFix+=h}
      const k=Math.max(1,Math.min(2.2,((PH*Wpt/PW)-hFix)/hData));
      sheet=sheet.replace(/<row r="(\d+)"([^>]*?)>/g,(m,r,at)=>{r=+r; if(r<5||r>lastData)return m; return m.replace(/ ht="([\d.]+)"/,(x,h)=>` ht="${(h*k).toFixed(2)}"`)});}
-    sheet=sheet.replace(/<pageSetup [^>]*?\/>/,m=>m.replace(/ scale="\d+"/,'').replace(/ fitToWidth="\d+"/,'').replace(/ fitToHeight="\d+"/,'').replace('<pageSetup ','<pageSetup fitToWidth="1" fitToHeight="1" '));
+    sheet=sheet.replace(/<pageSetup [^>]*?\/>/,m=>m.replace(/ scale="\d+"/,'').replace(/ fitToWidth="\d+"/,'').replace(/ fitToHeight="\d+"/,'').replace('<pageSetup ','<pageSetup fitToWidth="0" fitToHeight="1" '));
+    if(!/<pageSetUpPr[^>]*fitToPage="1"/.test(sheet))sheet=/<sheetPr[ >]/.test(sheet)?(/<pageSetUpPr/.test(sheet)?sheet.replace(/<pageSetUpPr([^>]*)\/>/,'<pageSetUpPr$1 fitToPage="1"/>'):sheet.replace(/<sheetPr([^>]*)\/>/,'<sheetPr$1><pageSetUpPr fitToPage="1"/></sheetPr>').replace(/<sheetPr([^>]*)>(?!<pageSetUpPr)/,'<sheetPr$1><pageSetUpPr fitToPage="1"/>')):sheet.replace(/(<worksheet[^>]*>)/,'$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
     {let st2=await zip.file('xl/styles.xml').async('string');   // 新增簽核欄用的大字體（26pt 粗體）與儲存格樣式 319
      const nf=+st2.match(/<fonts count="(\d+)"/)[1], nx=+st2.match(/<cellXfs count="(\d+)"/)[1];
      st2=st2.replace(/<fonts[\s\S]*?<\/fonts>/,fs=>fs.replace(/<sz val="([\d.]+)"\/>/g,(m,v)=>`<sz val="${Math.round(v*1.5*2)/2}"/>`));   // 內文字體整體加大 50%
@@ -2051,6 +2052,7 @@ async function doXlsx(){
     // 工作表名稱
     const name=sheetSafe(META.name);
     for(const pth of ['xl/workbook.xml','docProps/app.xml']){let x=await zip.file(pth).async('string');x=x.replace(/範本/g,xmlEsc(name)).replace(/\$A\$1:\$W\$\d+/,`$A$1:$U$${67+shift}`);
+      if(pth==='xl/workbook.xml'&&!/_xlnm\.Print_Titles/.test(x))x=/<\/definedNames>/.test(x)?x.replace('</definedNames>',`<definedName name="_xlnm.Print_Titles" localSheetId="0">'${xmlEsc(name).replace(/'/g,"''")}'!$A:$C</definedName></definedNames>`):x.replace('</sheets>',`</sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'${xmlEsc(name).replace(/'/g,"''")}'!$A:$C</definedName></definedNames>`);   // 跨頁時每頁左側重複印 A～C 欄（項次／任務）
       if(pth==='xl/workbook.xml'&&!calWk(META)){const hv=[...HOLIDAYS].sort().map(h=>serial(pd(h))).join(','); x=x.replace('</definedNames>',`<definedName name="Hol">{${hv}}</definedName></definedNames>`)}
       zip.file(pth,x)}
     // 圖表：範圍改成新列數、開始欄改讀 H（修改後預計開始）、快取值同步、座標軸範圍
