@@ -2676,6 +2676,49 @@ function pptCostSlides(p,kind,title,pn){
     s.addTable(rows,{x:.63,y:1.95,w:8.58,colW:[.95,.97,5.33,1.33],rowH:.46,margin:[.03,.06,.03,.06]});
   }
 }
+// 時程總覽（一頁）：目前案件＋「加入比較」的案件，共用同一條時間軸；每案一區，大項排成橫條（重疊的自動分列），完成日標紅字，
+// 我定義的里程碑標紅◆，日期註記在最上方用紅框＋箭頭貫穿全部案件
+async function pptOverviewSlide(p,pn){
+  const cases=[{id:CUR_ID,json:{meta:META,tasks:D}}];
+  for(const id of [...LOADED].filter(i=>i!==CUR_ID&&ENTRIES.some(e=>String(e.id)===i))){ try{cases.push({id,json:await fetchCase(id)})}catch{} }
+  const lanes=cases.map(c=>{ const cr=caseRows(c.id,c.json,'pv'), d=bigData(cr); if(!d.ph.length)return null; const m=c.json.meta||{};
+    const first=m.default_start?pd0(m.default_start):new Date(Math.min(...d.ph.map(o=>o.a))), last=new Date(Math.max(...d.ph.map(o=>o.b)));
+    const cert=d.ph.find(o=>/認證|取證|領證/.test(o.names[0]));
+    return {name:m.name||cr.name||'案件',d,first,last,end:cert?new Date(cert.b):last,hasCert:!!cert,marks:m.marks||[],ms:d.ms.filter(x=>x.u)} }).filter(Boolean).sort((a,b)=>a.first-b.first);
+  const s=pptChrome(p,'時程總覽',pn());
+  if(!lanes.length){s.addText('尚無可呈現的時程資料',{x:.63,y:2,w:8,h:.5,fontSize:14,fontFace:PPT_FONT});return}
+  const mS=d=>new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)), ax0=mS(new Date(Math.min(...lanes.map(l=>+l.first)))), mx=new Date(Math.max(...lanes.map(l=>+l.last)));
+  const ax1=new Date(Date.UTC(mx.getUTCFullYear(),mx.getUTCMonth()+2,1)), X0=2.1, W=9.55-X0, px=v=>X0+Math.max(0,Math.min(1,(v-ax0)/(ax1-ax0)))*W;
+  const md=d=>`${d.getUTCMonth()+1}/${d.getUTCDate()}`, ymd=d=>`${d.getUTCFullYear()}/${d.getUTCMonth()+1}`, dd=(a,b)=>Math.round((b-a)/864e5);
+  const COL=['1F2933','4D4DA6','C0392B','2E7D32'], RED='C0392B', TY=2.0;
+  // 日期註記（所有案件合併、去重）
+  const mk=[]; lanes.forEach(l=>l.marks.forEach(m=>{const d=pd0(m.d); if(+d>=+ax0&&+d<+ax1&&!mk.some(x=>+x.d===+d&&x.t===(m.label||'註記')))mk.push({d,t:m.label||'註記'})})); mk.sort((a,b)=>a.d-b.d);
+  // 時間軸
+  s.addShape(p.ShapeType.line,{x:.55,y:TY+.02,w:9.0,h:0,line:{color:'111111',width:1.5}});
+  for(let d=new Date(ax0);d<ax1;d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1))){ const m=d.getUTCMonth()+1, x=px(+d);
+    if(m%3===1||+d===+ax0){ if(x<X0+W-.3)s.addText(m+'月',{x:x-.02,y:TY-.26,w:.55,h:.22,fontSize:9,fontFace:'Arial',color:'444444',margin:0,valign:'middle'}) }
+    if(m===1||+d===+ax0){ const near=m!==1&&px(+new Date(Date.UTC(d.getUTCFullYear()+1,0,1)))-x<.7;   // 起點月離下一個 1 月太近：年份往左靠，避免和下一年疊在一起
+      s.addText(String(d.getUTCFullYear()),near?{x:px(+new Date(Date.UTC(d.getUTCFullYear()+1,0,1)))-.65,y:TY-.5,w:.6,h:.24,align:'right',fontSize:13,bold:true,fontFace:'Arial',color:'111111',margin:0,valign:'middle'}:{x:x-.02,y:TY-.5,w:.8,h:.24,fontSize:13,bold:true,fontFace:'Arial',color:'111111',margin:0,valign:'middle'}) } }
+  // 各案區塊：大項依時間自動分列（不重疊才放同一列）
+  const avail=6.75-TY-.1; lanes.forEach(l=>{ const rows=[]; l.pos=l.d.ph.map(o=>{const x=px(o.a), w=Math.max(.06,px(o.b)-x); let r=rows.findIndex(e=>e<=x-.03); if(r<0){r=rows.length; rows.push(0)} rows[r]=x+w; return {o,x,w,r}}); l.nr=rows.length});
+  const unit=Math.min(.62,(avail-lanes.length*.5)/Math.max(1,lanes.reduce((a,l)=>a+l.nr,0))), RH=Math.min(.34,unit*.62); let y=TY+.14;
+  lanes.forEach((l,li)=>{ const c=COL[li%COL.length], hh=.2+l.nr*unit+.18, ytop=y;
+    s.addShape(p.ShapeType.line,{x:.55,y:y+hh,w:9.0,h:0,line:{color:'999999',width:.75}});
+    const fnm=pptFit(l.name,1.45,15,9,2); s.addText(fnm.t,{x:.55,y:y+.08,w:1.45,h:.55,fontSize:fnm.pt,bold:true,fontFace:PPT_FONT,color:'111111',margin:0,valign:'top'});
+    s.addText(`發案 ${ymd(l.first)}\n${l.hasCert?'領證':'完成'} ${ymd(l.end)}\n${dd(l.first,l.end)} 天`,{x:.55,y:y+.7,w:1.5,h:.55,fontSize:9.5,bold:true,fontFace:PPT_FONT,color:RED,margin:0,valign:'top'});
+    l.pos.forEach(q=>{ const by=y+.2+q.r*unit+(unit-RH)*.6; s.addShape(p.ShapeType.rect,{x:q.x,y:by,w:q.w,h:RH,fill:{color:c},line:{color:'FFFFFF',width:.5}});
+      if(q.w>.5){const f=pptFit(q.o.names[0],q.w-.06,10,6.5,1); s.addText(f.t,{x:q.x,y:by,w:q.w,h:RH,fontSize:f.pt,bold:true,fontFace:PPT_FONT,color:'FFFFFF',align:'center',valign:'middle',margin:0})}
+      const x2=Math.min(q.x+q.w-.25,X0+W-.5); s.addText(md(new Date(q.o.b-864e5)),{x:x2,y:by-.15,w:.5,h:.15,fontSize:8,bold:true,fontFace:'Arial',color:RED,align:'center',margin:0,valign:'middle'}); });
+    l.ms.forEach(m=>{ const x=px(+m.d); if(x<X0||x>X0+W)return; s.addShape(p.ShapeType.diamond,{x:x-.07,y:ytop+.05,w:.14,h:.14,fill:{color:RED},line:{color:'FFFFFF',width:.5}});
+      const f=pptFit(`${String(m.n||'').replace(/^\s+/,'')} ${md(new Date(+m.d))}`,1.7,8,6.5,1); s.addText(f.t,{x:Math.min(x+.09,X0+W-1.7),y:ytop+.02,w:1.7,h:.2,fontSize:f.pt,bold:true,fontFace:PPT_FONT,color:RED,margin:0,valign:'middle'}) });
+    y+=hh });
+  // 日期註記：頂端紅框＋貫穿全部案件的紅色虛線
+  let mkEnd=0; mk.forEach((m,i)=>{ const x=px(+m.d), bw=Math.min(2.0,pptW(m.t,10)+.3), bx=Math.max(.55,mkEnd+.06,Math.min(x-bw/2,9.55-bw)), by=1.18; mkEnd=bx+bw;
+    s.addShape(p.ShapeType.line,{x,y:TY-.02,w:0,h:y-TY,line:{color:RED,width:1.25,dashType:'dash'}});
+    s.addText(m.t,{x:bx,y:by,w:bw,h:.3,fontSize:10,bold:true,fontFace:PPT_FONT,color:'FFFFFF',fill:{color:RED},align:'center',valign:'middle',margin:0,fit:'shrink'});
+    s.addShape(p.ShapeType.line,{x,y:by+.3,w:0,h:TY-.55-by-.3+.0,line:{color:RED,width:1.25},endArrowType:'triangle'}); });
+  s.addText('橫條＝各大項（紅字＝完成日 月/日）；◆＝我定義的關鍵里程碑；紅色虛線＝日期註記',{x:.55,y:7.0,w:8.9,h:.22,fontSize:8.5,fontFace:PPT_FONT,color:'555555',margin:0});
+}
 // 重點里程碑清單：任務里程碑（右鍵設的＋關鍵節點）＋日期註記（右鍵加的註解），依日期排序並編號
 function pptMsList(d){
   const L=d.ms.filter(m=>m.u).map(m=>({d:new Date(+m.d),n:String(m.n||'').replace(/^\s+/,''),w:m.w,t:1}));   // 只列使用者自己定義的關鍵里程碑（任務右鍵設為里程碑）＋日期註記
@@ -2840,6 +2883,7 @@ function pptxLoad(){ if(window.PptxGenJS)return Promise.resolve(); if(PPTX_P)ret
 async function pptBuild(sel){
   await pptxLoad();
   const p=new PptxGenJS(); p.layout='LAYOUT_4x3'; p.title=(META.name||'專案管理')+' 簡報'; let n=0; const pn=()=>++n, nm=META.name||'';
+  if(sel.ov)await pptOverviewSlide(p,pn);
   if(sel.mode==='brief'){   // 濃縮報告版：第 1 頁大項圖＋里程碑、第 2 頁預算綜整（依類別）、第 3 頁組織圖（人力），其餘當附件放後面
     pptBigSlide(p,pn); pptBudgetSumSlide(p,pn); await pptOrgSlide(p,pn);
     let ak=0; const AX=()=>'附錄'+'一二三四五六七八九十'[ak++];
@@ -2853,8 +2897,8 @@ async function pptBuild(sel){
   return await p.write({outputType:'blob'});
 }
 
-const DLSEL_ITEMS=[['xlsx','時程表（公司制式 Excel）','進度管制表＋大項排程＋費用分頁'],['big','大項排程圖（PPT）','每個大項一條橫條＋里程碑◆'],['cost','預算表（PPT）','資本支出（模具／設備／治具）與費用（測試等），單位千元'],['org','組織圖（PPT）','單位與人員（本案參與者）']];
-let DLSEL={xlsx:true,big:false,cost:false,org:false,mode:'full'}; try{const v=JSON.parse(localStorage.getItem('pm_dlsel')||'null'); if(v&&typeof v==='object')DLSEL={...DLSEL,...v}}catch{}
+const DLSEL_ITEMS=[['xlsx','時程表（公司制式 Excel）','進度管制表＋大項排程＋費用分頁'],['big','大項排程圖（PPT）','每個大項一條橫條＋里程碑◆'],['cost','預算表（PPT）','資本支出（模具／設備／治具）與費用（測試等），單位千元'],['org','組織圖（PPT）','單位與人員（本案參與者）'],['ov','時程總覽（PPT，一頁）','目前案件＋「加入比較」案件共用一條時間軸，每案一區']];
+let DLSEL={xlsx:true,big:false,cost:false,org:false,ov:true,mode:'full'}; try{const v=JSON.parse(localStorage.getItem('pm_dlsel')||'null'); if(v&&typeof v==='object')DLSEL={...DLSEL,...v}}catch{}
 function renderDl(){
   const b=document.getElementById('dlBody'); const nm=esc(META.name||'（尚未載入案件）');
   const warn=DIRTY?'<p style="color:var(--bad)">● 目前有尚未存檔的修改；下載的是畫面上的版本（不是 已存檔的版本）。</p>':'';
@@ -2875,10 +2919,10 @@ function renderDl(){
 document.getElementById('dlBody').addEventListener('click',e=>{const m=e.target.closest('[data-md]'); if(m){doMd(m.dataset.md);return} const b=e.target.closest('[data-dl]');if(!b)return; if(!D.length){document.getElementById('msg').textContent='尚未載入案件';return} if(b.dataset.dl==='sel'){doSel();return} b.dataset.dl==='xlsx'?doXlsx():doPlm()});
 document.getElementById('dlBody').addEventListener('change',e=>{const pm=e.target.closest('[data-pm]'); if(pm){DLSEL.mode=pm.dataset.pm; try{localStorage.setItem('pm_dlsel',JSON.stringify(DLSEL))}catch{} return} const c=e.target.closest('[data-dd]'); if(!c)return; DLSEL[c.dataset.dd]=c.checked; try{localStorage.setItem('pm_dlsel',JSON.stringify(DLSEL))}catch{}});
 async function doSel(){
-  const m=document.getElementById('dlSelMsg'); const set=k=>{m.textContent=k}; if(!DLSEL.xlsx&&!DLSEL.big&&!DLSEL.cost&&!DLSEL.org&&DLSEL.mode!=='brief'){set('請先勾選要下載的文件');return}
+  const m=document.getElementById('dlSelMsg'); const set=k=>{m.textContent=k}; if(!DLSEL.xlsx&&!DLSEL.big&&!DLSEL.cost&&!DLSEL.org&&!DLSEL.ov&&DLSEL.mode!=='brief'){set('請先勾選要下載的文件');return}
   try{
     if(DLSEL.xlsx){set('產生 Excel…'); await doXlsx()}
-    if(DLSEL.big||DLSEL.cost||DLSEL.org||DLSEL.mode==='brief'){set('產生簡報…'); const blob=await pptBuild(DLSEL); await download(blob,`${META.name||'專案管理'}_簡報_${fd(new Date())}.pptx`)}
+    if(DLSEL.big||DLSEL.cost||DLSEL.org||DLSEL.ov||DLSEL.mode==='brief'){set('產生簡報…'); const blob=await pptBuild(DLSEL); await download(blob,`${META.name||'專案管理'}_簡報_${fd(new Date())}.pptx`)}
     set('完成');
   }catch(err){set('失敗：'+err.message); DLG.alert('下載失敗：\n'+err.message)}
 }
