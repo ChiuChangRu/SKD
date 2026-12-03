@@ -1832,6 +1832,15 @@ function costPie(L,cats,tot){
       :`<path d="M${P(R,a0)} A${R} ${R} 0 ${big} 1 ${P(R,a1)} L${P(r,a1)} A${r} ${r} 0 ${big} 0 ${P(r,a0)} Z" fill="${x.c}" stroke="var(--bg)" stroke-width="1.5"><title>${esc(x.n)}　${nt(x.v)}（${(f*100).toFixed(1)}%）</title></path>`; a0=a1}
   return `<div class="hrpie"><h3>費用占比（依類別）</h3><div class="hrpie-b"><svg viewBox="0 0 200 200" width="210" height="210" role="img" aria-label="費用占比圓餅圖">${paths}<text x="100" y="95" text-anchor="middle" font-size="20" font-weight="700" fill="var(--ink)">${(tot/1000).toLocaleString('en-US',{maximumFractionDigits:0})}</text><text x="100" y="114" text-anchor="middle" font-size="11" fill="var(--mute)">千元合計</text></svg>
     <table class="hrdetT"><tbody>${sl.map(x=>`<tr><td><i style="display:inline-block;width:11px;height:11px;border-radius:2px;background:${x.c}"></i></td><td>${esc(x.n)}</td><td class="num">${nt(x.v)}</td><td class="num">${(x.v/tot*100).toFixed(1)}%</td></tr>`).join('')}</tbody></table></div></div>`}
+// ===== 標準費用範本（檢體針常見測試項目）：存在資料庫 pmtpl/costs；只「補上沒有的」，絕不覆蓋已存在的明細 =====
+async function loadCostTpl(){
+  try{ if(typeof DBP!=='undefined'){const db=await DBP; if(db){const d=await db.collection('pmtpl').doc('costs').get(); return d.exists?(d.data().items||[]):[]}} }catch{}
+  try{const r=await pmFetch('/api/costtpl'); if(r.ok)return (await r.json()).items||[]}catch{}
+  return []}
+const costKey=(k,n)=>String(k)+'｜'+String(n||'').replace(/\s+/g,'').toLowerCase();
+function costTplMerge(cur,tpl,taskKeys){   // 回傳要新增的項目（任務存在、且同任務＋同品名的明細還沒有）
+  const have=new Set((cur||[]).map(l=>costKey(l.k,l.name)));
+  return tpl.filter(x=>taskKeys.has(String(x.k))&&!have.has(costKey(x.k,x.name))).map((x,i)=>({...x,id:'t'+Date.now().toString(36)+i,sug:1}))}
 function renderCost(){
   const b=document.getElementById('costBody'); if(!b)return;
   const rows=costRows(), L=META.costs=META.costs||[]; const byK=new Map(rows.map(r=>[r.k,r]));
@@ -1841,7 +1850,7 @@ function renderCost(){
   const opts=leaf.map(r=>`<option value="${esc(r.k)}" ${r.k===COSTNEW.k?'selected':''}>${esc((r.wbs||r.no||'')+' '+r.name)}</option>`).join('');
   let h=`<h2>費用｜${esc(META.name||'')}　<span class="note" style="font-weight:400">新台幣；小計＝數量×單價；和任務日期無關。改完請按上方「存檔」。</span></h2>
   <div class="kp"><div>案件總計<b>${nt(tot)}</b></div><div>資本支出（模具／設備／治具）<b>${nt(cap)}</b></div><div>費用（測試／規費／材料…）<b>${nt(tot-cap)}</b></div><div>明細筆數<b>${L.length}</b></div></div>
-  <div class="cbar"><select class="in" id="cNewK" style="max-width:340px"><option value="">選擇任務…</option>${opts}</select><input class="in w-c" id="cNewC" list="costcats" value="${esc(COSTNEW.cat)}"><datalist id="costcats">${COSTCATS.map(c=>`<option value="${c[0]}">`).join('')}</datalist><button type="button" class="act primary" id="cAdd">＋ 新增費用</button><span class="note">類別可自行輸入；未列在清單的類別視為「費用」。</span></div>`;
+  <div class="cbar"><select class="in" id="cNewK" style="max-width:340px"><option value="">選擇任務…</option>${opts}</select><input class="in w-c" id="cNewC" list="costcats" value="${esc(COSTNEW.cat)}"><datalist id="costcats">${COSTCATS.map(c=>`<option value="${c[0]}">`).join('')}</datalist><button type="button" class="act primary" id="cAdd">＋ 新增費用</button><button type="button" class="act" id="cTpl" title="依標準費用範本補上本案還沒有的項目；已存在的項目（同任務＋同品名）完全不動">帶入標準費用範本</button><span class="note">類別可自行輸入；未列在清單的類別視為「費用」。</span></div>`;
   // 明細：依任務分組
   const ks=[...new Set(L.map(l=>l.k))].sort((a,c)=>rows.findIndex(r=>r.k===a)-rows.findIndex(r=>r.k===c));
   h+=`<div class="hrs"><table><thead><tr><th>任務</th><th>類別</th><th>品名</th><th>數量</th><th>單位</th><th>單價(NT$)</th><th>小計(NT$)</th><th>屬性</th><th>備註／規格</th><th></th></tr></thead><tbody>`;
@@ -1873,6 +1882,11 @@ document.addEventListener('click',e=>{
   if(e.target.id==='cAdd'){ if(!COSTNEW.k){DLG.alert('請先選擇任務');return}
     const c=COSTCATS.find(x=>x[0]===COSTNEW.cat); pushUndo(); L.push({id:'f'+Date.now().toString(36),k:COSTNEW.k,cat:COSTNEW.cat||'雜費',name:'',qty:1,unit:c?c[2]:'式',price:'',note:''}); setDirty(true); renderCost(); return}
   const d=e.target.closest('[data-del]'); if(d){pushUndo(); L.splice(+d.dataset.del,1); setDirty(true); renderCost()}
+  if(e.target.id==='cTpl')(async()=>{ const tpl=await loadCostTpl(); if(!tpl.length){DLG.alert('資料庫裡還沒有標準費用範本');return}
+    const ks=new Set(D.filter(r=>r.k).map(r=>String(r.k))), add=costTplMerge(L,tpl,ks), skip=tpl.length-add.length;
+    if(!add.length){DLG.alert(`範本 ${tpl.length} 項都已存在於本案（或本案沒有對應任務），沒有需要補的。`);return}
+    if(!await DLG.confirm(`將補上 ${add.length} 項（範本共 ${tpl.length} 項，其中 ${skip} 項本案已有或沒有對應任務，略過）。\n已存在的費用明細完全不會被修改。確定？`))return;
+    pushUndo(); L.push(...add); setDirty(true); renderCost(); document.getElementById('msg').textContent=`已補上 ${add.length} 項範本費用（標「建議」），記得存檔`})();
 });
 // 匯出 Excel 額外分頁「費用」
 async function addCostSheet(zip){
@@ -2272,6 +2286,7 @@ async function createFromTemplate(){
     const meta={name:v.name,product:v.product,leader:v.leader||undefined,source:`模板：${tp.name}${tp.draft?'（草稿*）':''}`,version:'v1',updated:fd(new Date()),default_start:fd(sd),kind:tp.kind,
       notes:[`${fd(new Date())} 由模板「${tp.name}」建立：${tasks.filter(t=>!t.t).length} 個任務${v.molds&&tp.spec.some(x=>x[0]==='M')?`，模具／零件 ${v.molds} 個`:''}；開始日 ${fd(sd)}（遇假日往後延）；人員未指定。`,...(tp.draft?['* 草稿模板：項目與工期是推估，請依實際經驗修正。']:[])]};
     if(v.cal==='weekend')meta.calendar='weekend'; if(!meta.leader)delete meta.leader;
+    {const ct=costTplMerge([],await loadCostTpl(),new Set(tasks.map(t=>String(t.k)))); if(ct.length){meta.costs=ct; meta.notes=[...(meta.notes||[]),`${fd(new Date())} 已自動帶入標準費用範本 ${ct.length} 項（單價依半自動款費用明細，標「建議」，請依本案確認）`]}}
     const folders=await api('/folders'); const fo=folders.find(x=>x.name===PM_FOLDER||String(x.name||'').endsWith(PM_FOLDER)); if(!fo)throw new Error(`找不到「${PM_FOLDER}」資料夾`);
     const body='{"meta":'+JSON.stringify(meta)+',\n"tasks":[\n'+tasks.map(x=>JSON.stringify(x)).join(',\n')+'\n]}';
     const res=await pmFetch('/api/entries',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({folder_id:fo.id,title:PM_PREFIX+meta.name,body,body_format:'text'})});
