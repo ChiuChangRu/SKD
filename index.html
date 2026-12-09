@@ -1392,7 +1392,7 @@ document.getElementById('mLegend').addEventListener('change',e=>{const c=e.targe
 // ===== 甘特圖直接編輯（只限目前案件）=====
 // 移動：指定日期 → 改日期；前置任務 → 改「主導前置」的延遲天數，保留連動。右緣：改歷時。點一下：小視窗輸入。
 function setStart(r,ns){
-  if(r.sm==='xls'){ if(!META.xlsEdit)return 'Excel 原樣（鎖定）：日期、工期等 Excel 內容不能修改'; r.F=fd(ns); return '' }   // 解除鎖定後：直接改 Excel 預計開始日
+  if(r.sm==='xls'){ if(!META.xlsEdit)return 'Excel 原樣（鎖定）：日期、工期等 Excel 內容不能修改'; r.F=fd(ns); r.I=fd(addD(ns,Math.max(1,+r.J||1)-1)); return '' }   // 解除鎖定後：直接改 Excel 預計開始日
   if(r.sm==='fix'||!(r.pred||[]).some(([k])=>byK[k]&&byK[k].s)){r.sm='fix';r.fix=fd(ns);return ''}
   // 找出決定開始日的前置任務（算出來最晚的那個），改它的延遲
   let best=null;
@@ -1497,10 +1497,10 @@ document.getElementById('mg').addEventListener('pointerup',async e=>{
   if(d.group){
     const rs=selKeys().map(k=>byK[k]).filter(r=>r.sm!=='xls'&&r.t!==PH&&r.t!=='sum');
     if(d.mode==='move')warn=moveGroup(rs,r=>nextWd(addD(r.s,days)));
-    else rs.forEach(r=>{ if(r.sm==='xls'){r.J=Math.max(1,Math.round((addD(r.f,days)-r.s)/864e5)+1);return} const nf=prevWd(addD(r.f,days)); r.dur=Math.max(1,wdBetween(r.s,nf<r.s?r.s:nf))});
+    else rs.forEach(r=>{ if(r.sm==='xls'){r.J=Math.max(1,Math.round((addD(r.f,days)-r.s)/864e5)+1); r.I=fd(addD(r.s,r.J-1));return} const nf=prevWd(addD(r.f,days)); r.dur=Math.max(1,wdBetween(r.s,nf<r.s?r.s:nf))});
     setDirty(true); render(); document.getElementById('msg').textContent=warn||`已一起調整 ${rs.length} 項，後續連動任務已重算`; return}
   if(d.mode==='move')warn=setStart(d.r,nextWd(addD(d.r.s,days)));
-  else if(d.r.sm==='xls'){d.r.J=Math.max(1,Math.round((addD(d.r.f,days)-d.r.s)/864e5)+1)}   // Excel 原樣：天數＝曆天
+  else if(d.r.sm==='xls'){d.r.J=Math.max(1,Math.round((addD(d.r.f,days)-d.r.s)/864e5)+1); d.r.I=fd(addD(d.r.s,d.r.J-1))}   // Excel 原樣：天數＝曆天
   else{const nf=prevWd(addD(d.r.f,days)); d.r.dur=Math.max(1,wdBetween(d.r.s,nf<d.r.s?d.r.s:nf));}
   setDirty(true); render(); document.getElementById('msg').textContent=warn||'已調整，後續連動任務已重算';
   refreshPop();
@@ -2002,7 +2002,7 @@ async function doXlsx(){
         const no=r.no||''; if(/^\d+$/.test(no))num('B',no); else str('B',no);
         str('C',r.name); str('D',r.rd); str('E',r.co);
         // 黃金版欄位：F＝預計開始日（目前計劃）、I＝修改後預計完成日、J＝工作天數；G（原本預計完成）、H（修改後預計開始日）先留空，最後整欄刪除
-        if(r.sm==='xls'){date('F',r.F); cell('G'); cell('H'); date('I',r.I); num('J',r.J)} else {
+        if(r.sm==='xls'){date('F',r.s?fd(r.s):r.F); cell('G'); cell('H'); date('I',r.f?fd(r.f):r.I); num('J',r.J)} else {   // Excel 原樣：用畫面上算出的日期（解除鎖定後拖曳過也會正確）
         {const fm=xlF(r,rn); if(fm){cell('F',`<f>${xmlEsc(fm.H)}</f><v>${r.s?serial(r.s):''}</v>`); cell('I',`<f>${xmlEsc(fm.I)}</f><v>${r.f?serial(r.f):''}</v>`)} else {date('F',r.s); date('I',r.f)}}
         cell('G'); cell('H');
         cell('J',`<f>I${rn}-F${rn}+1</f><v>${r.s&&r.f?cdBetween(r.s,r.f):''}</v>`);}
