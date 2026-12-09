@@ -2551,6 +2551,7 @@ async function loadProjects(keepTab){
   }catch(e){st.textContent='讀取失敗：'+e.message}
 }
 async function loadEntry(id){
+  PEND=null;   // 任何方式切換案件後，清掉「已選但未確定」的選擇，避免開啟檔案圓鈕指錯案件
   const st=document.getElementById('msg');
   try{
     st.textContent='讀取案件資料…';
@@ -2625,7 +2626,7 @@ function renderCases(){
     const id=String(e.id), ld=LOADED.has(id), cur=id===CUR_ID, ci=ld?caseInfo(id):null, m=ci?ci.meta:{};
     const mon=ci&&ci.s?((ci.f-ci.s)/864e5/30.4375).toFixed(1)+' 月':'—';
     return `<tr class="${cur?'cur':''}"><td><input type="radio" name="curc" data-cur="${id}" ${id===(PEND||CUR_ID)?'checked':''}></td>
-      <td><input type="checkbox" data-ld="${id}" ${ld?'checked':''} ${cur?'disabled title="開啟中的案件一定在比較裡"':''}></td>
+      <td><input type="checkbox" data-ld="${id}" ${ld?'checked':''} ${cur?'title="編輯中的案件；取消勾選會改成編輯另一個比較中的案件"':''}></td>
       <td class="nm">${esc(e.title.slice(PM_PREFIX.length))}</td>
       <td>${ci?`<span class="chip ${tagOf(m)==='半'?'pb':'pa'}" data-code="${id}" style="cursor:pointer" title="點一下自訂代號（顯示在甘特圖的條塊裡）；清空＝自動">${esc(tagOf(m))}</span>`:'—'}</td>
       <td>${kindSel(id,m.kind||'',!ci)}</td>
@@ -2653,6 +2654,13 @@ document.getElementById('caseTbl').addEventListener('change',async e=>{
   const ld=e.target.closest('input[data-ld]'), cu=e.target.closest('input[data-cur]'), ks=e.target.closest('select[data-kind]');
   try{
     if(ks){st.textContent='儲存中…'; await setKind(ks.dataset.kind,ks.value); renderCases(); return}
+    if(ld&&!ld.checked&&ld.dataset.ld===CUR_ID){   // 取消勾選「編輯中」的案件：改成編輯另一個比較中的案件，再把它移出比較
+      const id=ld.dataset.ld, other=[...LOADED].find(x=>x!==id&&ENTRIES.some(e=>String(e.id)===x)); ld.checked=true;
+      if(!other){DLG.alert('這是編輯中的案件，至少要有一個案件在比較裡。\n要換案件：在「開啟檔案」點選另一個案件，再按「確定」。');return}
+      const on=ENTRIES.find(e=>String(e.id)===other).title.slice(PM_PREFIX.length);
+      if(DIRTY){ if(!await DLG.confirm(`這是編輯中的案件，而且有未存檔的修改。\n按「確定」先存檔，再改成編輯「${on}」，並把目前案件移出比較。`))return; await saveCur(); if(DIRTY)return }
+      else if(!await DLG.confirm(`這是編輯中的案件。要改成編輯「${on}」，並把目前案件移出比較嗎？`))return;
+      st.textContent='載入中…'; await loadEntry(other); LOADED.delete(id); saveLoaded(); PEND=null; st.textContent=''; renderCases(); render(); return}
     if(ld){const id=ld.dataset.ld; if(ld.checked){st.textContent='載入中…';await fetchCase(id);LOADED.add(id)} else LOADED.delete(id); saveLoaded(); st.textContent=''; renderCases()}
     if(cu){PEND=cu.dataset.cur===CUR_ID?null:cu.dataset.cur; renderCaseOk()}
   }catch(err){st.textContent='載入失敗：'+err.message; renderCases()}
