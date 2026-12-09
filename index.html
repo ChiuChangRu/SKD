@@ -745,6 +745,15 @@ function setData(json){
   document.getElementById('notes').innerHTML=(META.notes||[]).map(n=>`<li>${esc(n)}</li>`).join('')||'<li class="note">（資料未附說明）</li>';
   render();
 }
+// 比較中的其他案件也各匯出一份公司制式 Excel：暫時把資料換成該案件，匯出後換回（目前案件未存的修改、復原紀錄都保留）
+async function doXlsxOthers(set){
+  const ids=[...LOADED].filter(i=>i!==CUR_ID&&ENTRIES.some(e=>String(e.id)===i)); if(!ids.length)return 0;
+  const stEl=document.getElementById('start'), snap={META,D,byK,CUR_ID,DIRTY,SEL,start:stEl.value}; let n=0;
+  try{ for(const id of ids){ const en=ENTRIES.find(e=>String(e.id)===id); set(`產生 Excel（${n+1}/${ids.length}）：${en.title.slice(PM_PREFIX.length)}…`);
+      const j=JSON.parse(JSON.stringify(await fetchCase(id))); CUR_ID=id; META=j.meta||{}; syncCal(); D=migrate(j.tasks||[]); anchorStart(D,META.default_start); byK=Object.fromEntries(D.map(r=>[r.k,r])); stEl.value=META.default_start||snap.start;   // 匯出時讀這個欄位當專案開始日
+      compute(D,stEl.value); await doXlsx(); n++ } }
+  finally{ META=snap.META; D=snap.D; byK=snap.byK; CUR_ID=snap.CUR_ID; SEL=snap.SEL; stEl.value=snap.start; syncCal(); setDirty(snap.DIRTY); render() }
+  return n }
 const UNDO=[];
 function pushUndo(){UNDO.push(JSON.stringify({D,META}));if(UNDO.length>40)UNDO.shift();document.getElementById('btnUndo').disabled=false}
 function undo(){const x=UNDO.pop();if(!x)return;const o=JSON.parse(x);D=o.D;META=o.META;syncCal();byK=Object.fromEntries(D.map(r=>[r.k,r]));
@@ -3045,7 +3054,7 @@ async function pptBuild(sel){
   return await p.write({outputType:'blob'});
 }
 
-const DLSEL_ITEMS=[['xlsx','時程表（公司制式 Excel）','進度管制表＋大項排程＋費用分頁'],['big','大項排程圖（PPT）','每個大項一條橫條＋里程碑◆'],['cost','預算表（PPT）','資本支出（模具／設備／治具）與費用（測試等），單位千元'],['org','組織圖（PPT）','單位與人員（本案參與者）'],['xt','甘特圖 X-type（寬版 PPT，獨立一份）','季度大箭頭＋上下拉線的年度里程碑圖；目前案件在上、「加入比較」的第 2 案在下；只放今天以後的節點'],['ov','時程總覽（寬版 PPT，獨立一份）','目前案件＋「加入比較」案件共用時間軸；針具、三批、滅菌、老化、取證等區塊與紅色日期箭頭']];
+const DLSEL_ITEMS=[['xlsx','時程表（公司制式 Excel）','進度管制表＋大項排程＋費用分頁'],['xlsxAll','比較中的其他案件也各下載一份 Excel','勾了「時程表」才有效；每個「加入比較」的案件各一個檔，分開下載'],['big','大項排程圖（PPT）','每個大項一條橫條＋里程碑◆'],['cost','預算表（PPT）','資本支出（模具／設備／治具）與費用（測試等），單位千元'],['org','組織圖（PPT）','單位與人員（本案參與者）'],['xt','甘特圖 X-type（寬版 PPT，獨立一份）','季度大箭頭＋上下拉線的年度里程碑圖；目前案件在上、「加入比較」的第 2 案在下；只放今天以後的節點'],['ov','時程總覽（寬版 PPT，獨立一份）','目前案件＋「加入比較」案件共用時間軸；針具、三批、滅菌、老化、取證等區塊與紅色日期箭頭']];
 let DLSEL={xlsx:true,big:false,cost:false,org:false,ov:true,mode:'full'}; try{const v=JSON.parse(localStorage.getItem('pm_dlsel')||'null'); if(v&&typeof v==='object')DLSEL={...DLSEL,...v}}catch{}
 function renderDl(){
   const b=document.getElementById('dlBody'); const nm=esc(META.name||'（尚未載入案件）');
@@ -3069,7 +3078,7 @@ document.getElementById('dlBody').addEventListener('change',e=>{const pm=e.targe
 async function doSel(){
   const m=document.getElementById('dlSelMsg'); const set=k=>{m.textContent=k}; if(!DLSEL.xlsx&&!DLSEL.big&&!DLSEL.cost&&!DLSEL.org&&!DLSEL.ov&&!DLSEL.xt&&DLSEL.mode!=='brief'){set('請先勾選要下載的文件');return}
   try{
-    if(DLSEL.xlsx){set('產生 Excel…'); await doXlsx()}
+    if(DLSEL.xlsx){set('產生 Excel…'); await doXlsx(); if(DLSEL.xlsxAll)await doXlsxOthers(set)}
     if(DLSEL.big||DLSEL.cost||DLSEL.org||DLSEL.mode==='brief'){set('產生簡報…'); const blob=await pptBuild(DLSEL); await download(blob,`${META.name||'專案管理'}_簡報_${fd(new Date())}.pptx`)}
     if(DLSEL.xt){set('產生甘特圖 X-type…'); const xb=await xtypeBuild(); await download(xb,`甘特圖X-type_${fd(new Date())}.pptx`)}
     if(DLSEL.ov){set('產生時程總覽…'); const ob=await ovBuild(); await download(ob,`時程總覽_${META.name||'專案管理'}_${fd(new Date())}.pptx`)}
