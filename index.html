@@ -1534,7 +1534,7 @@ function openPopMulti(cx,cy){
   box.querySelector('[data-m=predon]').onchange=ev=>{box.querySelector('[data-m=predbox]').hidden=!ev.target.checked; const tp=parseFloat(box.style.top)||0; if(tp+box.offsetHeight>innerHeight-8)box.style.top=Math.max(4,innerHeight-box.offsetHeight-8)+'px'};
   box.style.left=Math.max(4,Math.min(cx,innerWidth-450))+'px'; box.style.top=Math.max(4,Math.min(cy+8,innerHeight-box.offsetHeight-8))+'px';
   const chk=null; const fit=()=>{const tp=parseFloat(box.style.top)||0; if(tp+box.offsetHeight>innerHeight-8)box.style.top=Math.max(4,innerHeight-box.offsetHeight-8)+'px'}; if(chk)chk.onchange=()=>{box.querySelector('.pp-ppl').hidden=!chk.checked;fit()};
-  box.onchange=async ev=>{const sel=ev.target.closest('[data-pn]'); if(!sel||sel.value!=='__new')return; if(orgPeople().size){sel.value='';DLG.alert('只能選組織圖上的人。要加新人，請先到「組織圖」分頁新增並存檔。');return} const n=(await DLG.prompt('新增人名')||'').trim(); if(!n){sel.value='';return} if(![...sel.options].some(o=>o.value===n))sel.insertBefore(new Option(n,n),sel.querySelector('[value=__new]')); sel.value=n};
+  box.onchange=async ev=>{const sel=ev.target.closest('[data-pn]'); if(!sel||sel.value!=='__new')return; const n=(await DLG.prompt('新增人名')||'').trim(); if(!n){sel.value='';return} if(![...sel.options].some(o=>o.value===n))sel.insertBefore(new Option(n,n),sel.querySelector('[value=__new]')); sel.value=n};
   box.onclick=ev=>{const a=ev.target.dataset.a;if(!a)return;if(a==='cancel'){closePop();return}
     if(a==='add'){addPred('','FS',0);return} if(a==='pdel2'){ev.target.closest('.pr').remove();return}
     if(a==='padd'||a==='pdel'){const wrap=box.querySelector('.pp-prs'); if(a==='pdel')ev.target.closest('.pp-pr').remove(); else{const kn=ppKnown([...box.querySelectorAll('[data-pn]')].map(x=>x.value)); if(!wrap.querySelector('.pp-pr'))wrap.innerHTML=''; wrap.insertAdjacentHTML('beforeend',ppRow('',0,!wrap.querySelector('.pp-pr'),false,kn))}
@@ -1611,7 +1611,7 @@ function openPop(r,cx,cy){
   const sync=()=>{const fix=box.querySelector('[data-p=sm]').value==='fix';box.querySelector('.pp-pred').hidden=fix;box.querySelector('.pp-fix').hidden=!fix; const tp=parseFloat(box.style.top)||0; if(tp+box.offsetHeight>innerHeight-8)box.style.top=Math.max(4,innerHeight-box.offsetHeight-8)+'px'};
   sync(); box.querySelector('[data-p=sm]').onchange=sync;
   box.style.left=Math.max(4,Math.min(cx,innerWidth-450))+'px'; box.style.top=Math.max(4,Math.min(cy+8,innerHeight-box.offsetHeight-8))+'px';
-  box.onchange=async ev=>{const sel=ev.target.closest('[data-pn]'); if(!sel||sel.value!=='__new')return; if(orgPeople().size){sel.value='';DLG.alert('只能選組織圖上的人。要加新人，請先到「組織圖」分頁新增並存檔。');return} const n=(await DLG.prompt('新增人名')||'').trim(); if(!n){sel.value='';return} if(![...sel.options].some(o=>o.value===n))sel.insertBefore(new Option(n,n),sel.querySelector('[value=__new]')); sel.value=n; const rs=[...box.querySelectorAll('.pp-pr')], df=ppDefaults(rs.length); if(rs.length>1&&rs.every(d=>!+d.querySelector('[data-pv]').value||true)){} };
+  box.onchange=async ev=>{const sel=ev.target.closest('[data-pn]'); if(!sel||sel.value!=='__new')return; const n=(await DLG.prompt('新增人名')||'').trim(); if(!n){sel.value='';return} if(![...sel.options].some(o=>o.value===n))sel.insertBefore(new Option(n,n),sel.querySelector('[value=__new]')); sel.value=n; const rs=[...box.querySelectorAll('.pp-pr')], df=ppDefaults(rs.length); if(rs.length>1&&rs.every(d=>!+d.querySelector('[data-pv]').value||true)){} };
   box.onclick=ev=>{const a=ev.target.dataset.a;if(!a)return;if(a==='cancel'){closePop();return}
     if(a==='add'){addRow('','FS',0);return} if(a==='del'){ev.target.closest('.pr').remove();return}
     if(a.startsWith('m-')){closePop(); SEL=r.k; ({'m-add':'btnAdd','m-link':'btnLink','m-base':'btnBase','m-undo':'btnUndo','m-del':'btnDel'})[a]&&document.getElementById(({'m-add':'btnAdd','m-link':'btnLink','m-base':'btnBase','m-undo':'btnUndo','m-del':'btnDel'})[a]).click(); return}
@@ -2527,7 +2527,7 @@ async function loadProjects(keepTab){
     LOADED.add(pick); saveLoaded();
     await Promise.all([...LOADED].map(id=>fetchCase(id).catch(()=>null)));
     await loadWt();
-    await loadEntry(pick); st.textContent=''; try{await loadOrg(); await orphSweep()}catch{}
+    await loadEntry(pick); st.textContent=''; try{await loadOrg()}catch{}   // 不再自動詢問「不在組織圖上的人」：沒有單位的人放在「待歸屬／未指定單位」，空著即可
     if(!keepTab)showTab('cases'); else renderCases();
   }catch(e){st.textContent='讀取失敗：'+e.message}
 }
@@ -2539,7 +2539,7 @@ async function loadEntry(id){
     CUR_ID=String(id); LOADED.add(CUR_ID); saveLoaded();
     setData(JSON.parse(JSON.stringify(data)));
     try{localStorage.setItem('pm_last_entry',String(id))}catch{} try{aiSync()}catch{}
-    st.textContent=''; try{await loadOrg(); await orphSweep()}catch{}
+    st.textContent=''; try{await loadOrg()}catch{}   // 不再自動詢問「不在組織圖上的人」：沒有單位的人放在「待歸屬／未指定單位」，空著即可
   }catch(err){st.textContent='案件資料格式錯誤或讀取失敗：'+err.message}
 }
 // ===== ① 案件分頁 =====
@@ -2940,7 +2940,9 @@ function pptBudgetSumSlide(p,pn,sfx=''){
 }
 async function pptOrgSlide(p,pn,sfx=''){
   await loadOrg(); const stats=orgStats([CUR_ID]), vis=nm=>!!stats[nm];
-  const U=ORG.units, names=U.map(u=>u.name), vp=u=>(u.people||[]).filter(x=>vis(x.n));
+  const asg=new Set((ORG.units||[]).flatMap(u=>(u.people||[]).map(x=>x.n))), lft=new Set(ORG.left||[]);
+  const poolP=Object.keys(stats).filter(n=>!asg.has(n)&&!lft.has(n)&&hrIsP(n)).sort();   // 本案有任務、但還沒指定單位的人：單位空著，集中放一格
+  const U=poolP.length?[...ORG.units,{name:'未指定單位',people:poolP.map(n=>({n}))}]:ORG.units, names=U.map(u=>u.name), vp=u=>(u.people||[]).filter(x=>vis(x.n));
   const hasVis=u=>vp(u).length||U.some(x=>x.up===u.name&&hasVis(x));
   const kids=u=>U.filter(x=>x.up===u.name&&hasVis(x)), tops=U.filter(u=>(!u.up||!names.includes(u.up))&&hasVis(u));
   const s=pptChrome(p,`${META.name||''}－專案組織圖（人力）${sfx}`,pn());
@@ -3805,7 +3807,7 @@ async function renderOrg(){
     <div class="pgbar"><button class="act" data-org="add" type="button">＋ 新增單位</button><button class="act primary" data-org="save" type="button" ${ORG_DIRTY?'':'disabled'}>💾 存組織圖</button><span class="dirty">${ORG_DIRTY?'● 尚未存檔':''}</span>
       <label style="margin-left:14px">範圍：<select data-orgscope="1"><option value="cur" ${ORG_SCOPE==='cur'?'selected':''}>目前案件</option><option value="loaded" ${ORG_SCOPE==='loaded'?'selected':''}>已勾選比較的案件</option></select></label>
       <label><input type="checkbox" data-orgall="1" ${ORG_ALLP?'checked':''}> 也顯示未參與的人員</label></div>
-    <p class="note">人員來自案件任務的「主辦／協辦」欄（匯入 Excel 時帶入）；單位由你指定，不指定也可以，組織圖可以空著。單位指定是全公司共用，換案件時只顯示該案參與的人。</p>
+    <p class="note">人員來自案件任務的「主辦／協辦」欄（匯入 Excel 時帶入）；單位由你指定，不指定也可以，組織圖可以空著。單位指定是全公司共用；每個案件只顯示該案參與的人，所以不同案件看到的組織圖不同。不知道單位的人放在「待歸屬」，空著即可（簡報上會列在「未指定單位」）。</p>
     <div class="orgwrap"><ul class="orgt"><li><div class="onode root"><b>邦特</b><span>${ORG.units.reduce((a,u)=>a+vp(u).length,0)} 人</span></div>
       ${tops.length?`<ul>${tops.map(o=>node(o.u,o.i)).join('')}</ul>`:''}</li></ul></div>
     ${tops.length?'':'<p class="note">這個範圍尚無已歸屬單位的人員（可先空著）。</p>'}
@@ -3842,7 +3844,7 @@ async function saveOrg(){
     else{const folders=await api('/folders'); const f=folders.find(x=>x.name===PM_FOLDER||String(x.name||'').endsWith(PM_FOLDER)); if(!f)throw new Error('找不到資料夾');
       const r=await pmFetch('/api/entries',{method:'POST',headers:H,body:JSON.stringify({folder_id:f.id,title:ORG_PREFIX+'邦特',body,body_format:'text'})}); if(!r.ok)throw new Error('HTTP '+r.status);
       const j=await r.json(); ORG_ENTRY={id:j.id,title:ORG_PREFIX+'邦特'}}
-    ORG_DIRTY=false; st.textContent='已存組織圖（'+new Date().toLocaleTimeString()+'）'; renderOrg(); ORPH_NO.clear(); orphSweep();
+    ORG_DIRTY=false; st.textContent='已存組織圖（'+new Date().toLocaleTimeString()+'）'; renderOrg();
   }catch(e){st.textContent='存組織圖失敗：'+e.message}
 }
 
