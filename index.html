@@ -854,7 +854,7 @@ document.getElementById('btnAdd').onclick=()=>{
 document.getElementById('btnDel').onclick=async ()=>{
   const r=byK[SEL]; if(!r){DLG.alert('請先點選要刪除的任務');return}
   if(r.t===PH){DLG.alert('階段列不能刪除');return}
-  if(r.sm==='xls'){DLG.alert('Excel 原樣（鎖定）：日期、工期等 Excel 內容不能修改');return}
+  if(r.sm==='xls'&&!META.xlsEdit){askUnlock();return}
   if(r.t==='sum'&&D.some(x=>x.par===r.k)){DLG.alert('摘要任務底下還有子項，請先刪除子項');return}
   if(!await DLG.confirm(`刪除「${r.name}」？依賴它的任務會改接它的前置任務。`))return;
   pushUndo();
@@ -903,7 +903,7 @@ function caseRows(id,json,color){
   let tasks;
   if(isCur)tasks=D; else {tasks=withCal(meta,()=>migrate((json.tasks||[]).map(r=>({...r,pred:(r.pred||[]).map(p=>[...p])})))); anchorStart(tasks,meta.default_start); withCal(meta,()=>compute(tasks,meta.default_start||fd(new Date())));}
   const wm=wbsMap(tasks);
-  const rows=tasks.map((r,ord)=>({r,ord})).filter(({r})=>r.s&&r.f).map(({r,ord})=>({ord,k:r.k,ed:isCur&&r.t!==PH&&r.t!=='sum'&&r.sm!=='xls',c:color,tag,wbs:wm[r.k][0],lvl:wm[r.k][1],name:r.name,rd:r.rd||'',s:r.s,f:r.f,sum:r.t===PH||r.t==='sum',back:r.back,ms:!!r.ms,sm:r.sm,d0:r.dur0,wt:r.wt,wtn:r.wtn,hw:r.hw,wth:r.wth,wtw:r.wtw,cx:isCur&&r.sm==='xls',snet:r.snet||'',orph:orphOf(r)?(r.orph||'未指定'):'',co:r.co||'',nt:r.note||'',pk:(r.pred||[]).map(p=>p[0]),pw:(r.pred||[]).map(([k,t,l])=>[wm[k]?wm[k][0]:k,t||'FS',l||0])}));
+  const rows=tasks.map((r,ord)=>({r,ord})).filter(({r})=>r.s&&r.f).map(({r,ord})=>({ord,k:r.k,ed:isCur&&r.t!==PH&&r.t!=='sum'&&(r.sm!=='xls'||!!META.xlsEdit),c:color,tag,wbs:wm[r.k][0],lvl:wm[r.k][1],name:r.name,rd:r.rd||'',s:r.s,f:r.f,sum:r.t===PH||r.t==='sum',back:r.back,ms:!!r.ms,sm:r.sm,d0:r.dur0,wt:r.wt,wtn:r.wtn,hw:r.hw,wth:r.wth,wtw:r.wtw,cx:isCur&&r.sm==='xls'&&!META.xlsEdit,snet:r.snet||'',orph:orphOf(r)?(r.orph||'未指定'):'',co:r.co||'',nt:r.note||'',pk:(r.pred||[]).map(p=>p[0]),pw:(r.pred||[]).map(([k,t,l])=>[wm[k]?wm[k][0]:k,t||'FS',l||0])}));
   return {tag,name:meta.name||'',color,rows,marks:(meta.marks||[]).map(m=>({...m,cur:isCur,tag}))};
 }
 let MSEQ=0;
@@ -1392,7 +1392,7 @@ document.getElementById('mLegend').addEventListener('change',e=>{const c=e.targe
 // ===== 甘特圖直接編輯（只限目前案件）=====
 // 移動：指定日期 → 改日期；前置任務 → 改「主導前置」的延遲天數，保留連動。右緣：改歷時。點一下：小視窗輸入。
 function setStart(r,ns){
-  if(r.sm==='xls')return 'Excel 原樣（鎖定）：日期、工期等 Excel 內容不能修改';
+  if(r.sm==='xls'){ if(!META.xlsEdit)return 'Excel 原樣（鎖定）：日期、工期等 Excel 內容不能修改'; r.F=fd(ns); return '' }   // 解除鎖定後：直接改 Excel 預計開始日
   if(r.sm==='fix'||!(r.pred||[]).some(([k])=>byK[k]&&byK[k].s)){r.sm='fix';r.fix=fd(ns);return ''}
   // 找出決定開始日的前置任務（算出來最晚的那個），改它的延遲
   let best=null;
@@ -1403,6 +1403,20 @@ function setStart(r,ns){
   for(const p of r.pred){if(p===best.p)continue;const q=byK[p[0]];if(q&&q.s&&addWd(predBase(q,p[1]),p[2]||0)>ns)return '另一個前置任務仍限制開始日，請在任務表調整其延遲';}
   return '';
 }
+// ===== 比較中切換編輯案件、解除 Excel 原樣鎖定 =====
+async function switchEdit(id){ if(!id||id===CUR_ID)return;
+  const en=ENTRIES.find(e=>String(e.id)===String(id)), nm=en?en.title.slice(PM_PREFIX.length):id;
+  if(DIRTY){ if(!await DLG.confirm(`目前案件「${META.name||''}」有未存檔的修改。\n按「確定」先存檔，再切換去編輯「${nm}」；按「取消」不切換。`))return; await saveCur(); if(DIRTY)return }
+  else if(!await DLG.confirm(`切換成編輯「${nm}」？（其他案件仍留在畫面上比較）`))return;
+  try{await loadEntry(id); renderCases(); render(); document.getElementById('msg').textContent=`現在編輯：${nm}`}catch(err){document.getElementById('msg').textContent='載入失敗：'+err.message} }
+let UNLOCK_ASK=false;
+async function askUnlock(){ if(UNLOCK_ASK)return; UNLOCK_ASK=true;
+  try{ const xs=D.filter(r=>r.sm==='xls'); if(!xs.length)return;
+    if(!await DLG.confirm(`「${META.name||''}」是 Excel 原樣（鎖定），${xs.length} 個任務的日期照簽核版 Excel，不能拖曳或修改。\n\n要解除鎖定、改成可編輯嗎？\n・現有日期完全不變（仍照 Excel 的預計開始日＋天數）\n・之後可以拖曳改開始日、拖右緣改天數；按 ↶ 可復原，沒按「存檔」不會寫進資料庫`))return;
+    pushUndo(); META.xlsEdit=true;
+    META.notes=[...(META.notes||[]),`${fd(new Date())} 解除 Excel 原樣鎖定：${xs.length} 個任務可拖曳修改（日期仍以 Excel 預計開始日＋天數表示）`];
+    setDirty(true); render(); document.getElementById('msg').textContent=`已解除鎖定：${xs.length} 個任務可拖曳修改，記得存檔`;
+  } finally { UNLOCK_ASK=false } }
 let DRAGMODE='confirm'; try{const v=localStorage.getItem('pm_dragmode'); if(['confirm','lock','free'].includes(v))DRAGMODE=v}catch{}
 async function dragOk(msg){ if(DRAGMODE==='free')return true; return await DLG.confirm(msg+'\n\n（放開滑鼠後確認；按「取消」不會改動。可在上方「拖曳」選單改成鎖定或直接套用，也可按 ↶ 復原）') }
 let DRAG=null; const ndd0=(a,b)=>Math.round((addD(b,1)-a)/864e5);
@@ -1410,9 +1424,12 @@ document.getElementById('mg').addEventListener('pointerdown',e=>{
   if(e.button!==0)return; const bar=e.target.closest('.g-bar.ed');
   const mb=e.target.closest('.g-bar[data-k],.g-bar[data-xk]');
   if(GAX&&mb&&(e.ctrlKey||e.metaKey||e.shiftKey)){toggleSel(mb.dataset.k||mb.dataset.xk);e.preventDefault();try{getSelection().removeAllRanges()}catch{} return}
-  if(!bar){const ob=e.target.closest('.g-bar:not(.sumb):not([data-xk])'); if(ob)document.getElementById('msg').textContent='這個任務所屬的案件不是「編輯中」，不能拖曳。請按上方案件名稱旁的 ✎ 切換成編輯這個案件。'; return}
+  {const xb=!bar&&e.target.closest('.g-bar[data-xk]'); if(xb){   // 編輯中案件的 Excel 原樣（鎖定）任務：真的拖動才詢問是否解除鎖定（單擊不打擾）
+    const x0=e.clientX,y0=e.clientY, mv=ev=>{if(Math.abs(ev.clientX-x0)+Math.abs(ev.clientY-y0)>6){off();askUnlock()}}, off=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',off)};
+    addEventListener('pointermove',mv); addEventListener('pointerup',off); return}}
+  if(!bar){const ob=e.target.closest('.g-bar:not(.sumb):not([data-xk])'); if(ob){const cid=String(ob.dataset.bk||'').split('|')[0]; if(cid&&cid!==CUR_ID)switchEdit(cid); else {const q=byK[String(ob.dataset.bk||'').split('|').slice(1).join('|')]; if(q&&q.sm==='xls')askUnlock()}} return}
   if(!GAX)return;
-  const r=byK[bar.dataset.k]; if(!r||!r.s)return; if(r.sm==='xls'){document.getElementById('msg').textContent='Excel 原樣（鎖定）：日期、工期等 Excel 內容不能修改';return}
+  const r=byK[bar.dataset.k]; if(!r||!r.s)return; if(r.sm==='xls'&&!META.xlsEdit){askUnlock();return}
   const track=bar.parentElement.getBoundingClientRect();
   const grp=MSEL.size>1&&MSEL.has(r.k); if(MSEL.size&&!MSEL.has(r.k))clearSel();
   DRAG={bar,r,x0:e.clientX,y0:e.clientY,canLink:!grp&&(depNoPre(r)||e.altKey),alt:!!e.altKey&&!grp&&!depNoPre(r),link:null,mode:e.target.classList.contains('gh')?'resize':'move',pxPerDay:track.width/GAX.span,left0:bar.offsetLeft,w0:bar.offsetWidth,moved:false,group:grp,gb:grp?[...document.getElementById('mg').querySelectorAll('.g-bar.sel.ed')].map(b=>({bar:b,w0:b.offsetWidth})):[]};
@@ -1456,7 +1473,7 @@ document.getElementById('mg').addEventListener('pointermove',e=>{
 document.getElementById('mg').addEventListener('pointerdown',e=>{
   const bar=e.target.closest('.pdet .ln'); if(!bar||e.button!==0)return;
   if(!bar.classList.contains('ed')){document.getElementById('msg').textContent='這個任務所屬的案件不是「編輯中」，不能拖曳。請到「① 案件」改選「開啟檔案」。';return}
-  const r=byK[bar.dataset.k]; if(!r||!r.s)return; if(r.sm==='xls'){document.getElementById('msg').textContent='Excel 原樣（鎖定）：日期、工期等 Excel 內容不能修改';return} const tb=bar.parentElement, sp=+tb.dataset.sp||1;
+  const r=byK[bar.dataset.k]; if(!r||!r.s)return; if(r.sm==='xls'&&!META.xlsEdit){askUnlock();return} const tb=bar.parentElement, sp=+tb.dataset.sp||1;
   DRAG={bar,r,x0:e.clientX,mode:e.target.classList.contains('gh')?'resize':'move',pxPerDay:tb.clientWidth/sp,left0:bar.offsetLeft,w0:bar.offsetWidth,moved:false,dl:tb.querySelector('.dr')};
   bar.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
 });
@@ -1480,9 +1497,10 @@ document.getElementById('mg').addEventListener('pointerup',async e=>{
   if(d.group){
     const rs=selKeys().map(k=>byK[k]).filter(r=>r.sm!=='xls'&&r.t!==PH&&r.t!=='sum');
     if(d.mode==='move')warn=moveGroup(rs,r=>nextWd(addD(r.s,days)));
-    else rs.forEach(r=>{const nf=prevWd(addD(r.f,days)); r.dur=Math.max(1,wdBetween(r.s,nf<r.s?r.s:nf))});
+    else rs.forEach(r=>{ if(r.sm==='xls'){r.J=Math.max(1,Math.round((addD(r.f,days)-r.s)/864e5)+1);return} const nf=prevWd(addD(r.f,days)); r.dur=Math.max(1,wdBetween(r.s,nf<r.s?r.s:nf))});
     setDirty(true); render(); document.getElementById('msg').textContent=warn||`已一起調整 ${rs.length} 項，後續連動任務已重算`; return}
   if(d.mode==='move')warn=setStart(d.r,nextWd(addD(d.r.s,days)));
+  else if(d.r.sm==='xls'){d.r.J=Math.max(1,Math.round((addD(d.r.f,days)-d.r.s)/864e5)+1)}   // Excel 原樣：天數＝曆天
   else{const nf=prevWd(addD(d.r.f,days)); d.r.dur=Math.max(1,wdBetween(d.r.s,nf<d.r.s?d.r.s:nf));}
   setDirty(true); render(); document.getElementById('msg').textContent=warn||'已調整，後續連動任務已重算';
   refreshPop();
@@ -1590,7 +1608,7 @@ function hrPopApply(r,box,XLS){
 function openPop(r,cx,cy){
   closePop(); const XLS=r.sm==='xls', wm=W(); const box=document.createElement('div'); box.className='pop'; box.id='pop'; box.dataset.k=r.k;
   box.innerHTML=`<b class="pp-h" title="按住標題可拖曳移動視窗">⠿ ${esc(wm[r.k][0])} ${esc(r.name)}</b>
-    ${XLS?'<div class="pp-lock">日期與工期依 Excel 原樣，不能修改；下面只調人力。</div>':`<label>任務名稱 <input type="text" data-p="nm" value="${esc(r.name)}" style="flex:1;min-width:0"></label>`}<div class="pp-sch" ${XLS?'hidden':''}><div class="pp-t">排程</div>
+    ${XLS?'<div class="pp-lock">日期與工期依 Excel 原樣，不能修改；下面只調人力。<button type="button" class="act" data-unlockx="1" style="margin-left:8px">解除鎖定…</button></div>':`<label>任務名稱 <input type="text" data-p="nm" value="${esc(r.name)}" style="flex:1;min-width:0"></label>`}<div class="pp-sch" ${XLS?'hidden':''}><div class="pp-t">排程</div>
     <label>起始條件 <select data-p="sm"><option value="pred" ${r.sm!=='fix'?'selected':''}>前置任務</option><option value="fix" ${r.sm==='fix'?'selected':''}>指定日期</option></select></label>
     <div class="pp-pred"><div style="color:var(--mute)">前置任務（任務／關係／延遲工天，負值＝重疊）</div><div class="pp-preds"></div><button type="button" class="pp-add" data-a="add">＋ 加前置任務</button>
       <label title="固定日期可以和前置任務並用：開始日取「前置任務算出的日期」與「這個日期」較晚者（等於 PLM 的「不早於」限制）。留空＝不限制">或再加「不早於」固定日期 <input type="date" data-p="snet" value="${esc(r.snet||'')}"></label></div>
@@ -1652,6 +1670,7 @@ function ctxMenu(cx,cy,items){closeCtx();const m=document.createElement('div');m
   document.body.appendChild(m); m.style.left=Math.min(cx,innerWidth-m.offsetWidth-4)+'px'; m.style.top=Math.min(cy,innerHeight-m.offsetHeight-4)+'px';
   m.onclick=e=>{const b=e.target.closest('button');if(!b)return;closeCtx();items[+b.dataset.i].f()}}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#ctx'))closeCtx()});
+document.addEventListener('click',e=>{if(e.target.closest('[data-unlockx]')){closePop(); askUnlock()}});
 const markEdit=async (d,old)=>{const lb=await DLG.prompt(`註記 ${d} 的文字（例：送件、客戶審查、展覽）`,old?old.label:'');if(lb==null)return;
   pushUndo(); META.marks=(META.marks||[]).filter(m=>m!==old); META.marks.push({d,label:lb.trim()||'註記'}); META.marks.sort((a,b)=>a.d<b.d?-1:1); setDirty(true); render()};
 document.getElementById('mg').addEventListener('click',e=>{const b=e.target.closest('.g-bar[data-xk]'); if(!b||e.target.closest('.gh'))return; if(e.ctrlKey||e.metaKey||e.shiftKey)return; const k=b.dataset.xk;
@@ -2705,10 +2724,10 @@ async function xtypeBuild(){
     const en=ENTRIES.find(e=>String(e.id)===String(c.id)), nm=String((en&&en.title.startsWith(PM_PREFIX)?en.title.slice(PM_PREFIX.length):'')||m.name||'案件');
     const fam=/半自動/.test(nm)?'半自動':/全自動/.test(nm)?'全自動':nm.replace(/\s*[\(（].*$/,'').slice(0,6);
     const ver=(nm.match(/(?:^|[\s)）])([vV]\d+(?:\.\d+)*|[A-Za-z]版|[^\s()（）]{1,2}版)/)||[])[1]||'';
-    const f=k=>by[k]&&by[k].f?fd(by[k].f):null, st=k=>by[k]&&by[k].s?fd(by[k].s):null, reg=by['39']&&/查驗登記/.test(by['39'].name||'')?'查驗登記':'QMS';
+    const f=k=>by[k]&&by[k].f?fd(by[k].f):null, st=k=>by[k]&&by[k].s?fd(by[k].s):null, reg=['39','39-2'].some(k=>by[k]&&/查驗登記/.test(by[k].name||''))?'查驗登記':'QMS', qmsAud=by['39-1']&&/QMS/.test(by['39-1'].name||'');   // 39 拆成 39-1 QMS 稽核＋39-2 查驗登記時：起點標「QMS稽核」
     const E=[]; const add=(d,n,big)=>{ if(d&&d>=today)E.push({d,n,big}) };
     add(f('14'),'雛型品組立',0); add(f('14-1'),'針具到貨',0); add(f('27'),'三批試量產',0); add(f('34'),'1年加速老化',0); add(f('35'),'3年加速老化',0);
-    add(st('39'),reg+'送件',0); add(f('39'),reg+'領證',1);
+    add(st('39'),qmsAud?'QMS稽核':reg+'送件',0); add(f('39'),reg+'領證',1);
     cr.rows.filter(r=>r.ms&&r.f&&!['14','14-1','27','34','35','39'].includes(r.k)).forEach(r=>add(fd(r.f),String(r.name||'').replace(/\n/g,'').slice(0,14),0));
     E.sort((a,b)=>a.d<b.d?-1:1); const M=[]; for(const e of E){const l=M[M.length-1]; if(l&&(pd(e.d)-pd(l.d))/DAY<=3){l.n+='＋'+e.n;l.big=l.big||e.big} else M.push({...e})}
     const first=m.default_start||(cr.rows.find(r=>r.s)?fd(cr.rows.find(r=>r.s).s):today);
@@ -2772,7 +2791,7 @@ async function ovBuild(){
     const cert=by['39'], qs=by['36']||cert, certSp=cert&&cert.f?{s:qs.s,f:cert.f}:null;
     return {nm,fam,ver,first,end:certSp?certSp.f:new Date(Math.max(...leaf.map(r=>+r.f))),hasCert:!!certSp,
       plan:span(['1','2','3']),design:span(['6','7','8','9','10','11']),mold:span(['12',...molds]),nMold:molds.length,
-      needle:span(['14-1']),batch:span(['27']),ster:span(['29']),a3:span(['35']),a1:span(['34']),cert:certSp,noQms:!!(cert&&/查驗登記|免/.test(cert.name||'')),
+      needle:span(['14-1']),batch:span(['27']),ster:span(['29']),a3:span(['35']),a1:span(['34']),cert:certSp,noQms:!!(cert&&/查驗登記|免/.test(cert.name||'')&&!/QMS/.test(cert.name||'')),
       marks:(m.marks||[]).map(x=>({d:pd0(x.d),t:x.label||'註記'})).concat(leaf.filter(r=>r.ms).map(r=>({d:r.f,t:String(r.name||'').replace(/\n/g,'')}))) } }).filter(Boolean).sort((a,b)=>a.first-b.first||(a.fam<b.fam?-1:1));
   const p=new PptxGenJS(); p.layout='LAYOUT_WIDE'; p.title='時程總覽'; const s=p.addSlide(); s.background={color:'FFFFFF'};
   const F='Microsoft JhengHei', NUM='Arial', RED='C0392B';
