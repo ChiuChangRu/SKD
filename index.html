@@ -506,6 +506,9 @@ table.sbt{border-collapse:separate;border-spacing:0;font-size:12.5px;font-varian
 .sb-note{font-size:12px;color:var(--mute);margin:4px 0}
 .opi span,.opi small{white-space:nowrap}.caseok{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end;padding:12px 4px 2px}
 .bigv .bgh .bgax{height:62px}.bigv .bgh .bgax span{top:44px;font-size:14px;font-weight:600;color:var(--ink)}.bigv .bgh .bgax span.yy{top:28px;transform:none;font-size:15px;font-weight:800;color:var(--accent,#4F7F7A);padding-left:2px}.bigv .bgmk{position:absolute;font-size:11px;font-weight:600;color:#c0392b;white-space:nowrap;cursor:context-menu;z-index:3;background:rgba(255,255,255,.75);padding:0 2px}.bigv .bgmkl{position:absolute;top:0;bottom:0;border-left:2px dashed #c0392b;opacity:.55;pointer-events:none}
+.g-name .nadd{display:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:12px;line-height:1;padding:1px 5px;cursor:pointer;border-radius:3px}
+.g-row:hover .g-name .nadd{display:inline-block}.g-name .nadd:hover{border-color:var(--accent);color:var(--accent)}
+.g-name input.nmedit{font:inherit;font-size:13px;width:calc(100% - 40px);padding:0 3px;border:1px solid var(--accent);background:var(--bg);color:var(--ink)}
 </style>
 
 <div id="gate" role="dialog" aria-modal="true" aria-label="密碼"><form id="gateF"><h1>📅 專案管理</h1><p>請輸入密碼</p><input id="gatePw" type="password" autocomplete="current-password" autofocus aria-label="密碼"><button type="submit">進入</button><div id="gateMsg" role="alert"></div></form></div>
@@ -1085,7 +1088,7 @@ function drawGantt(sel,today,g){
     const nd=Math.round((addD(r.f,1)-r.s)/864e5); let tip=`${r.tag} ${r.wbs} ${r.name}：${fd(r.s)}${r.back?'*':''} → ${fd(r.f)}｜${nd} 天（曆天含頭尾）／${wdBetween(r.s,r.f)} 工天`;
     if(!r.sum&&depNoPre(r))tip+='\n⚠ 沒有前置任務：日期不會跟著前面的任務連動，請確認是不是漏設';
     const hs=hrStat(r);
-    h+=`<div class="g-row ${r.sum?'sum':''}"><div class="g-name ${r.c} ${r.orph?'orph':''}" style="padding-left:${ind}px" title="${esc(r.tag+'　'+tip+(hs?hs.t:''))}">${r.wbs} ${esc(r.name)}${r.back?' *':''}</div><div class="g-track">${tl}<div class="g-bar ${r.c} ${r.sum?'sumb':''} ${r.ed?'ed':''} ${r.ms?'hasms':''} ${!r.sum&&depNoPre(r)?'nopre':''} ${r.orph?'orph':''}" ${r.ed?`data-k="${esc(r.k)}"`:''} ${r.cx?`data-xk="${esc(r.k)}"`:''} ${r.sum?'':`data-bk="${esc(r.cid+'|'+r.k)}" data-hp="${esc(Object.keys(hrW(r.rd,r.hw).m).join(','))}" data-bs="${fd(r.s)}" data-bf="${fd(r.f)}"`} style="left:${x(r.s)};width:calc(${x(addD(r.f,1))} - ${x(r.s)})" title="${esc(tip+(hs?hs.t:''))}${r.ed?'\n拖動＝改開始日；拖右緣＝改歷時；點一下＝輸入':''}">${ZOOMV>0?(()=>{const lb=`${r.wbs} ${r.name}`, cd=MULTIC?String(r.tag||''):'', lbh=(cd?`<span class="bcode">${esc(cd)}</span>`:'')+esc(lb), lbn=lb.length+(cd?cd.length+2:0), wpx=(addD(r.f,1)-r.s)/864e5*pd, wh=(r.sum||String(r.cid)!==String(CUR_ID))?'':whoShort(r), whpx=wh?wh.length*13+22:0, nIn=!!wh&&wpx>=whpx+8, inn=!r.sum&&wpx>lbn*11+12+(nIn?whpx:0);
+    h+=`<div class="g-row ${r.sum?'sum':''}"><div class="g-name ${r.c} ${r.orph?'orph':''}" data-nk="${esc(r.cid+'|'+r.k)}" style="padding-left:${ind}px" title="${esc(r.tag+'　'+tip+(hs?hs.t:''))}${r.cid===CUR_ID?'\n雙擊名稱＝直接改名；＋＝在下面新增任務':''}">${r.wbs} <span class="nm">${esc(r.name)}</span>${r.back?' *':''}${r.cid===CUR_ID?`<button type="button" class="nadd" data-nadd="${esc(r.k)}" title="在「${esc(r.name)}」下面新增任務">＋</button>`:''}</div><div class="g-track">${tl}<div class="g-bar ${r.c} ${r.sum?'sumb':''} ${r.ed?'ed':''} ${r.ms?'hasms':''} ${!r.sum&&depNoPre(r)?'nopre':''} ${r.orph?'orph':''}" ${r.ed?`data-k="${esc(r.k)}"`:''} ${r.cx?`data-xk="${esc(r.k)}"`:''} ${r.sum?'':`data-bk="${esc(r.cid+'|'+r.k)}" data-hp="${esc(Object.keys(hrW(r.rd,r.hw).m).join(','))}" data-bs="${fd(r.s)}" data-bf="${fd(r.f)}"`} style="left:${x(r.s)};width:calc(${x(addD(r.f,1))} - ${x(r.s)})" title="${esc(tip+(hs?hs.t:''))}${r.ed?'\n拖動＝改開始日；拖右緣＝改歷時；點一下＝輸入':''}">${ZOOMV>0?(()=>{const lb=`${r.wbs} ${r.name}`, cd=MULTIC?String(r.tag||''):'', lbh=(cd?`<span class="bcode">${esc(cd)}</span>`:'')+esc(lb), lbn=lb.length+(cd?cd.length+2:0), wpx=(addD(r.f,1)-r.s)/864e5*pd, wh=(r.sum||String(r.cid)!==String(CUR_ID))?'':whoShort(r), whpx=wh?wh.length*13+22:0, nIn=!!wh&&wpx>=whpx+8, inn=!r.sum&&wpx>lbn*11+12+(nIn?whpx:0);
       if(r.sum)return `<span class="bl bout">${lbh}　<span class="bn2">${nd} 天</span></span>`;
       return `<span class="bd bs">${sd(r.s)}</span>`+(inn?`${nIn?`<span class="bwho">${esc(wh)}</span>`:''}<span class="bl bin" ${nIn?`style="max-width:calc(100% - ${whpx}px)"`:''}>${lbh}${wpx>(lbn+7)*11+12?` <span style="opacity:.85">· ${nd} 天</span>`:''}</span><span class="bd be">${sd(r.f)} · ${nd} 天</span>`:`${nIn?`<span class="bwho">${esc(wh)}</span>`:''}<span class="bl bout"><span class="bdt">${sd(r.f)} · ${nd} 天</span>${lbh}</span>`)})():`<span class="bn ${((end-addD(r.f,1))/864e5*pd<56)?'l':'r'}">${nd} 天</span>`}${r.ed?'<span class="gh"></span>':''}</div>${r.ms?`<svg class="g-ms" style="left:${x(addD(r.f,1))}" width="16" height="20" viewBox="0 0 16 20" aria-label="里程碑"><line x1="1" y1="0.5" x2="1" y2="20" stroke="currentColor" stroke-width="2"/><path d="M2 1 L15.5 5.5 L2 10 Z" fill="currentColor"/></svg>`:''}</div></div>`;
   }
@@ -1162,6 +1165,21 @@ function applyDep(){
     if(e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest('.gh'))return; const b=e.target.closest('.g-bar[data-bk]'); if(!b||b.classList.contains('sumb'))return;
     const k=b.dataset.k||b.dataset.xk; if(!k)return; if(MSEL.size>1&&MSEL.has(k)){openPopMulti(e.clientX,e.clientY);return} if(MSEL.size)clearSel(); const r=byK[k]; if(r)openPop(r,e.clientX,e.clientY)});
 })();
+// ===== 名稱欄：雙擊直接改名、＋在下面新增任務 =====
+function nameEdit(k){
+  const r=byK[k]; if(!r)return; if(r.sm==='xls'&&!META.xlsEdit){askUnlock();return}
+  const el=document.querySelector(`.g-name[data-nk="${CSS.escape(CUR_ID+'|'+k)}"]`); if(!el)return;
+  const nm=el.querySelector('.nm'); if(!nm)return; const inp=document.createElement('input'); inp.className='nmedit'; inp.value=r.name; nm.replaceWith(inp); inp.focus(); inp.select();
+  let done=false; const fin=ok=>{ if(done)return; done=true; const v=inp.value.trim();
+    if(ok&&v&&v!==r.name){pushUndo(); r.name=v; setDirty(true); document.getElementById('msg').textContent='已改名，記得存檔'} render() };
+  inp.addEventListener('keydown',ev=>{ if(ev.key==='Enter'){ev.preventDefault();fin(true)} else if(ev.key==='Escape'){ev.preventDefault();fin(false)} ev.stopPropagation() });
+  inp.addEventListener('blur',()=>fin(true)); inp.addEventListener('pointerdown',ev=>ev.stopPropagation()); inp.addEventListener('dblclick',ev=>ev.stopPropagation()) }
+document.getElementById('mg').addEventListener('dblclick',e=>{ const n=e.target.closest('.g-name[data-nk]'); if(!n||e.target.closest('input'))return;
+  const [cid,...kk]=n.dataset.nk.split('|'), k=kk.join('|');
+  if(cid!==CUR_ID){switchEdit(cid);return} e.preventDefault(); try{getSelection().removeAllRanges()}catch{} nameEdit(k) });
+document.getElementById('mg').addEventListener('click',e=>{ const b=e.target.closest('[data-nadd]'); if(!b)return; e.stopPropagation();
+  const r=byK[b.dataset.nadd]; if(!r)return; if(r.sm==='xls'&&!META.xlsEdit){askUnlock();return}
+  SEL=r.k; document.getElementById('btnAdd').click(); const nk=SEL; if(nk&&nk!==r.k)requestAnimationFrame(()=>nameEdit(nk)) },true);
 document.getElementById('mLegend').addEventListener('click',async e=>{
   if(e.target.id==='hrtog'){HRSHOW=!HRSHOW; try{localStorage.setItem('pm_hrshow',HRSHOW?'1':'0')}catch{} render(); return}
   const eb=e.target.closest('button[data-edit]'); if(eb){const id=eb.dataset.edit; if(id===CUR_ID)return;
